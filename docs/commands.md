@@ -157,11 +157,16 @@ npx kitcrate validate --json
 | `[path]` | The manifest to check. Defaults to `./collection.json`. |
 
 - A schema error is an **error** (exit 1).
-- A member skill that cannot be found in its source is a **warning** (exit 0, but reported), so a
-  manifest naming a skill in a repository kitcrate cannot reach still validates.
-- A member whose `source` is `.` is the collection's own skill: it is resolved beside the manifest
-  under validation, never over the network, so a collection kitcrate created does not warn about
-  itself.
+- Each member is checked against **its own source**:
+  - An `owner/repo` source is the skill's own repository. kitcrate discovers the skills that
+    repository holds and checks the member is among them. Present is clean; a repository that
+    resolves but never holds the skill is an **error** (exit 1); a repository that cannot be reached
+    at all is a **warning** (exit 0, but reported).
+  - A member whose `source` is `.` (or a path beside the manifest) is the collection's own skill:
+    resolved beside the manifest under validation, never over the network, and present by
+    definition, so a collection kitcrate created does not warn about itself.
+- `--json` reports `{path, valid, manifest, skills, errors, warnings}` and returns `valid` /
+  exit 0-or-1 like the human run.
 
 ## `kitcrate create [path]`
 
