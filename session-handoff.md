@@ -262,3 +262,30 @@ This also removes the worktree symlink dance. When a delegate ran in a worktree,
 only resolved through a hand-made symlink at `.claude/worktrees/skills-cli`. That is gone now —
 every delegate worktree installs `skills` from npm on its own. The leftover symlink files under
 `.claude/worktrees/` can be deleted.
+## Gramcart-Labs move + validate fix + CI ordering (done)
+
+**Repo moved to https://github.com/Gramcart-Labs/kitcrate.** The new repo was already at the old
+HEAD (`9716a74`), so history matched. Repointed `origin`, the `repository`/`bugs`/`homepage` URLs in
+`package.json`, and the README license badge. No `matthew-eth724` remains in any tracked file.
+`main` is pushed and CI is green there.
+
+**`kitcrate validate` fixed for cross-repo members** (`feat-023`). It used to resolve each member
+source as a *collection* (clone → read `collection.json`), so every `owner/repo` member — which is a
+skill's own repo, holding `skills/<name>/SKILL.md` and no `collection.json` — warned "Could not
+resolve source". `validate` now classifies by `githubOwnerRepo`: local (`.`/beside-path) resolves
+against the collection's own dir; `owner/repo` goes through the `skills` adapter's discovery and
+checks the skill is among the repo's actual skills. The design manifest (10 `owner/repo` members)
+went from 10 warnings to clean, and a typo'd skill name against a real repo is now a real error.
+
+**Red-CI ordering bug fixed.** `ci.yml` and `init.sh` ran the suite *before* the build step, so the
+entry-point test (which spawns the built `dist/cli.js` through a symlink) failed on a fresh runner.
+It only ever passed locally because a prior build left `dist/` on disk. Both now build first;
+`./init.sh` is green from a `dist/`-removed (fresh-clone) state.
+
+Worth knowing going forward:
+- **Verify the "build before test" contract** if either workflow is edited again. Any future test
+  that spawns `dist/` will need the artifact present first.
+- Two external items are **not** synced to Gramcart-Labs and should be updated when convenient: the
+  **Notion page** still names `matthew-eth724/kitcrate`, and the **design bundle** at
+  `/tmp/design-collection` (`pack.json` ready, `collection.json` valid) is not pushed anywhere.
+- No new npm version was cut for the validate fix + repoint; say the word for `0.1.3`.

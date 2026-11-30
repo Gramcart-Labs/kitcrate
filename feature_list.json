@@ -238,8 +238,8 @@
       "dependencies": [
         "feat-018"
       ],
-      "status": "in-progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "pnpm typecheck, pnpm lint, pnpm test (215 passed, 20 files) and pnpm build all pass, and ./init.sh is green from a fresh-clone condition (dist/ removed). src/commands/validate.ts now classifies each member by githubOwnerRepo: a local source (. or a path beside the manifest) resolves against the collection's own directory with no network, present by definition; an owner/repo source goes through the skills adapter's resolveCollection, which discovers the skills that repository actually holds, and the member is checked among them. Verified on the real design manifest (10 owner/repo members): it goes from 10 \"Could not resolve source\" warnings to clean, and a typo'd skill name against a real repository is now a caught error (exit 1) the old version could not produce. test/validate.test.ts (5 tests) covers skill-present, skill-absent-as-error, unreachable-as-warning, the . member, and a pinned ref. Separately fixed a red-CI bug the push exposed: ci.yml and init.sh ran the test suite before the build step, so the built CLI was not on disk when they ran; both build first for the test suite now."
     }
   ]
 }

@@ -296,3 +296,26 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
     command does work before its tools are known to be present.
   - `test/tools.test.ts` covers the per-command requirements, the both-missing case, and the
     message content. Verified on the built CLI with a PATH holding node and nothing else.
+
+- feat-023 (done): `kitcrate validate` checks each member against its own repository.
+  - `validate` used core `resolveCollection` for every member, which clones the source and reads a
+    `collection.json` at its root. An `owner/repo` member source is the skill's own repository
+    (`skills/<name>/SKILL.md`, no `collection.json`), so `validate` warned "Could not resolve
+    source" on every cross-repo member and never actually verified the skill existed. That warning
+    is what made a correct cross-repo manifest (the design collection) look uninstallable, when
+    `add` and `install` install it fine.
+  - Fixed in `src/commands/validate.ts`: classify each member with `githubOwnerRepo`. A local
+    source (`.` or a path beside the manifest) still resolves against the collection's own
+    directory, present by definition. An `owner/repo` source now goes through the `skills`
+    adapter's `resolveCollection`, which discovers the skills the repository actually holds, and
+    the member is checked among them — present is clean, a repo that resolves but never holds the
+    skill is an error (exit 1), an unreachable repo warns (exit 0).
+  - `test/validate.test.ts` (5 tests) covers all of it. On the real design manifest, `validate`
+    goes from 10 warnings to clean, and a typo'd skill name against a real repository is now a
+    caught error.
+  - The repo moved to github.com/Gramcart-Labs/kitcrate: remote, package.json URLs, and the
+    README license badge repointed. No `matthew-eth724` remains in any tracked file.
+  - Red-CI bug fixed: `ci.yml` and `init.sh` ran the test suite before the build step, so the
+    built CLI was not on disk when they ran, and the entry-point test failed. It only ever passed
+    locally because a previous build left `dist/` in place. Both build before the suite now, and
+    CI is green on the new repo.
