@@ -28,12 +28,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/matthew-eth724/kitcrate.git"
+    "url": "git+https://github.com/Gramcart-Labs/kitcrate.git"
   },
   "bugs": {
-    "url": "https://github.com/matthew-eth724/kitcrate/issues"
+    "url": "https://github.com/Gramcart-Labs/kitcrate/issues"
   },
-  "homepage": "https://github.com/matthew-eth724/kitcrate#readme",
+  "homepage": "https://github.com/Gramcart-Labs/kitcrate#readme",
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/cli.ts",

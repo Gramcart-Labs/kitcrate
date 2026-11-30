@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/matthew-eth724/kitcrate/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/matthew-eth724/kitcrate"></a>
+  <a href="https://github.com/Gramcart-Labs/kitcrate/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/Gramcart-Labs/kitcrate"></a>
 </p>
 
 <p align="center">
