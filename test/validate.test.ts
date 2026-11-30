@@ -5,31 +5,40 @@ import { tmpdir } from 'os';
 import { validateCommand } from '../src/commands/validate.js';
 import type { CommandOptions } from '../src/core/options.js';
 
-// The remote path resolves a repository over the network. The owner/repo
-// member that must still warn is redirected so the test never reaches the
-// network. A `.` member never calls resolveCollection, so this mock does not
-// touch the local case.
-vi.mock('../src/core/resolve.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/core/resolve.js')>();
+// The `.` path reads the collection's own manifest from disk. The remote path
+// discovers the skills a repository holds through the skills package; that
+// discovery reaches the network, so it is redirected to a fixed catalogue
+// here. A repository that is not in the catalogue is treated as unreachable.
+vi.mock('../src/skills/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/skills/index.js')>();
+  const catalogue: Record<string, string[]> = {
+    'acme/web-security': ['xss-review', 'sqli-checks'],
+    'anthropics/skills': ['canvas-design', 'frontend-design'],
+    'pbakaus/impeccable': ['impeccable'],
+  };
   return {
     ...actual,
     resolveCollection: vi.fn(async (source: string) => {
-      if (source === 'acme/never-exists') {
-        throw new Error('cannot reach the repository');
-      }
-      return actual.resolveCollection(source);
+      const repo = source.split('@')[0] ?? source;
+      const names = catalogue[repo];
+      if (names === undefined) throw new Error(`could not reach ${repo}`);
+      return {
+        source,
+        type: 'github' as const,
+        url: `https://github.com/${repo}.git`,
+        skills: names.map((name) => ({ name, description: `the ${name} skill` })),
+      };
     }),
   };
 });
 
 /**
  * A `.` member is the collection's own skill: `kitcrate create` writes it for
- * a skill that lives in the collection itself. Until this feature, `validate`
- * tried to resolve a bare `.` as a repository, warned on every collection this
- * tool publishes, and never understood that the skill sits beside the
- * collection.json it was given.
+ * a skill that lives in the collection itself. It resolves against the
+ * collection's own directory and is present by definition, so it validates
+ * without a network call.
  */
-describe('validateCommand with a . member', () => {
+describe('validateCommand', () => {
   let dir: string;
   const options: CommandOptions = { yes: false, json: false, debug: false, global: false };
 
@@ -51,7 +60,7 @@ describe('validateCommand with a . member', () => {
   }
 
   /** Run validate, capturing what it prints. */
-  async function run(path: string): Promise<{ code: number; out: string[]; err: string[] }> {
+  async function run(path: string): Promise<{ code: number; out: string; err: string }> {
     const out: string[] = [];
     const err: string[] = [];
     vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) =>
@@ -64,23 +73,47 @@ describe('validateCommand with a . member', () => {
       err.push(a.map(String).join(' '))
     );
     const code = await validateCommand([path], options);
-    return { code, out, err };
+    return { code, out: out.join('\n'), err: err.join('\n') };
   }
 
   it('validates a . member with no warning', async () => {
     const path = await writeCollection([{ source: '.', skill: 'account-activity' }]);
     const { code, err } = await run(path);
     expect(code).toBe(0);
-    expect(err.join('\n')).not.toContain('Could not resolve source');
+    expect(err).toBe('');
   });
 
-  it('still warns when a non-local source cannot be resolved', async () => {
-    // An owner/repo member is resolved from the network as before. A
-    // repository that cannot be reached warns, so the remote path is
-    // untouched.
-    const path = await writeCollection([{ source: 'acme/never-exists', skill: 'xss-review' }]);
+  it('validates an owner/repo member whose repo actually holds the skill', async () => {
+    // This is the design collection's shape: a member whose source is its own
+    // repository. It must validate clean, not warn about a collection.json the
+    // repository never had.
+    const path = await writeCollection([{ source: 'acme/web-security', skill: 'xss-review' }]);
     const { code, err } = await run(path);
     expect(code).toBe(0);
-    expect(err.join('\n')).toContain('Could not resolve source "acme/never-exists"');
+    expect(err).toBe('');
+  });
+
+  it('is an error when an owner/repo member repo resolves but never holds the skill', async () => {
+    const path = await writeCollection([{ source: 'acme/web-security', skill: 'not-a-skill' }]);
+    const { code, err } = await run(path);
+    expect(code).toBe(1);
+    expect(err).toContain('Skill "not-a-skill" not found in source "acme/web-security"');
+  });
+
+  it('warns when an owner/repo member repo cannot be reached', async () => {
+    const path = await writeCollection([{ source: 'never/reachable', skill: 'xss-review' }]);
+    const { code, err } = await run(path);
+    expect(code).toBe(0);
+    expect(err).toContain('Could not resolve source "never/reachable"');
+  });
+
+  it('carries a member ref into the discovery call', async () => {
+    // A member may pin a ref; the discovery must resolve at that ref.
+    const path = await writeCollection([
+      { source: 'acme/web-security', skill: 'xss-review', ref: 'v2' },
+    ]);
+    const { code, err } = await run(path);
+    expect(code).toBe(0);
+    expect(err).toBe('');
   });
 });

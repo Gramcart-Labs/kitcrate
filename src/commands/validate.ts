@@ -3,7 +3,13 @@ import { dirname, resolve as resolvePath } from 'path';
 import { parseCollectionManifest, type CollectionManifest } from '../core/manifest.js';
 import { githubOwnerRepo } from '../core/source.js';
 import { resolveCollection } from '../core/resolve.js';
+import { resolveCollection as resolveSkillSource } from '../skills/index.js';
 import type { CommandOptions } from '../core/options.js';
+
+/** The message a thrown error carries, without a stack. */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 /** Usage text for `kitcrate validate`. */
 export const VALIDATE_USAGE = `Usage: kitcrate validate [path]
@@ -54,30 +60,41 @@ export async function validateCommand(argv: string[], options: CommandOptions): 
     const warnings: string[] = [];
 
     for (const skillRef of manifest.skills) {
-      // A source that is not a GitHub repository is local to the collection:
-      // `.` is the collection's own skill, and the manifest schema allows no
-      // other non-repo source than a path beside this collection.json.
-      // `kitcrate create` writes `.` for a skill it cannot attribute, so
-      // every collection it publishes carries one. Resolving a bare `.` as a
-      // repository is the bug this skips: a `.` member lives in the directory
-      // that holds this collection.json, and it is present in the manifest by
-      // definition, so it validates without a network call.
       const repo = githubOwnerRepo(skillRef.source);
-      const local = repo === null;
+
+      // A local source (`.` or a path beside this collection.json) holds the
+      // skill in the collection's own directory. `kitcrate create` writes `.`
+      // for a skill it cannot attribute, so every collection it publishes has
+      // one. It resolves against this collection's own manifest with no
+      // network call, and is present there by definition.
+      if (repo === null) {
+        try {
+          const resolved = await resolveCollection(resolvePath(dirname(path), skillRef.source));
+          const found = resolved.manifest.skills.some((s) => s.skill === skillRef.skill);
+          if (!found) {
+            errors.push(`Skill "${skillRef.skill}" not found in source "${skillRef.source}"`);
+          }
+        } catch (error) {
+          warnings.push(`Could not resolve source "${skillRef.source}": ${errorMessage(error)}`);
+        }
+        continue;
+      }
+
+      // An `owner/repo` source is the skill's OWN repository, not a nested
+      // collection: it holds `skills/<name>/SKILL.md`, not a `collection.json`.
+      // Discover the skills that repository actually contains — the same
+      // discovery `install` uses — and check the member is among them, so a
+      // mistyped skill name is a real error rather than the false
+      // "Could not resolve source" warning a collection.json lookup produced.
       const source = skillRef.ref ? `${skillRef.source}@${skillRef.ref}` : skillRef.source;
       try {
-        // A local path (`.` or a path beside the manifest) resolves against
-        // the directory holding this collection.json, not the network.
-        const resolved = local
-          ? await resolveCollection(resolvePath(dirname(path), skillRef.source))
-          : await resolveCollection(source);
-        const found = resolved.manifest.skills.some((s) => s.skill === skillRef.skill);
+        const resolved = await resolveSkillSource(source);
+        const found = resolved.skills.some((s) => s.name === skillRef.skill);
         if (!found) {
           errors.push(`Skill "${skillRef.skill}" not found in source "${skillRef.source}"`);
         }
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        warnings.push(`Could not resolve source "${skillRef.source}": ${message}`);
+        warnings.push(`Could not resolve source "${skillRef.source}": ${errorMessage(error)}`);
       }
     }
 

@@ -230,6 +230,16 @@
       ],
       "status": "done",
       "evidence": "pnpm typecheck, pnpm lint, pnpm test (212 passed, 20 files) and pnpm build all pass. src/core/tools.ts declares which tools each command runs (COMMAND_TOOLS) and checks for them by running `<tool> --version` with a 10 s timeout, which touches neither the network nor a repository. src/cli.ts runs the check after --help and before the handler, so help still works without either tool and an unknown command is still reported by the dispatcher. Verified on the built CLI with a PATH holding node and no git or gh: create and publish name both tools and exit 1 without creating a repository, committing, tagging, or reaching the network; add, install, update, and remove name git and exit 1 before cloning; list and validate still run and exit 0. test/tools.test.ts proves the per-command requirements and the message content"
+    },
+    {
+      "id": "feat-023",
+      "name": "Validate each member from its own repository",
+      "description": "kitcrate validate resolved an owner/repo member source as a collection, cloning it to read a collection.json that a plain skill repo does not have, and warned on every cross-repo member. It now discovers the skills each member repository actually holds (via the skills package discovery) and checks the member is among them, so a missing skill is a real error and a correct cross-repo manifest validates clean.",
+      "dependencies": [
+        "feat-018"
+      ],
+      "status": "in-progress",
+      "evidence": ""
     }
   ]
 }
