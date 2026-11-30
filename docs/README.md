@@ -38,11 +38,11 @@ gh auth status
 ## The five commands you will use most
 
 ```sh
-kitcrate add github:acme/web-security   # install a collection into this project
-kitcrate list                            # what is installed, and where it came from
-kitcrate update                          # pull the latest from every collection
-kitcrate create                          # publish a brand-new collection
-kitcrate publish                         # push a change to a collection that already exists
+npx kitcrate add github:acme/web-security   # install a collection into this project
+npx kitcrate list                            # what is installed, and where it came from
+npx kitcrate update                          # pull the latest from every collection
+npx kitcrate create                          # publish a brand-new collection
+npx kitcrate publish                         # push a change to a collection that already exists
 ```
 
 The full set is `add`, `install`, `update`, `remove`, `list`, `validate`, `create`, `publish` — see

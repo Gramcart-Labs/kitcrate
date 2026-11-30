@@ -27,7 +27,7 @@ A single collection can mix the two, and usually should.
 
 ```sh
 cd ~/my-skills
-kitcrate create
+npx kitcrate create
 ```
 
 `create` discovers the skills in that directory — nested `.agents/skills/<name>/SKILL.md` folders
@@ -72,7 +72,7 @@ the `name` in its `SKILL.md`, so a skill may live in a folder with a different n
 You can write `collection.json` yourself. Then `create` will validate it with `kitcrate validate`:
 
 ```sh
-kitcrate validate
+npx kitcrate validate
 ```
 
 ```json

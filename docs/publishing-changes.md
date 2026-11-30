@@ -5,9 +5,9 @@ to one that does: a skill you have since written, or an edit you have made to on
 already carries.
 
 ```sh
-kitcrate publish                       # choose the collection interactively
-kitcrate publish web-security          # this one, no question
-kitcrate publish web-security --yes    # take every new skill, don't ask
+npx kitcrate publish                       # choose the collection interactively
+npx kitcrate publish web-security          # this one, no question
+npx kitcrate publish web-security --yes    # take every new skill, don't ask
 ```
 
 > `kitcrate update` is the opposite direction — it pulls a published collection *into* your project.
@@ -77,7 +77,7 @@ If no skill is added and no member changed, no version is raised and nothing is 
 collection you have not touched is a no-op, not an empty `v0.1.2`.
 
 ```sh
-$ kitcrate publish web-security --yes
+$ npx kitcrate publish web-security --yes
 Nothing to publish: web-security v0.1.1 is up to date.
 ```
 

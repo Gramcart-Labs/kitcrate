@@ -37,9 +37,9 @@ get it.
 Fetch `collection.json`, install its member skills, and record the collection in `kitcrate-lock.json`.
 
 ```sh
-kitcrate add acme/web-security
-kitcrate add github:acme/web-security@v1.2.0
-kitcrate add acme/web-security --global
+npx kitcrate add acme/web-security
+npx kitcrate add github:acme/web-security@v1.2.0
+npx kitcrate add acme/web-security --global
 ```
 
 | Argument | Meaning |
@@ -61,7 +61,7 @@ Restore every collection in `kitcrate-lock.json` into the scope it was installed
 `manifestHash`.
 
 ```sh
-kitcrate install
+npx kitcrate install
 ```
 
 - The command for a fresh clone, or a second machine: commit the lockfile, not the skills.
@@ -75,8 +75,8 @@ kitcrate install
 Re-resolve a collection's ref, diff its new manifest against the locked one, and rewrite the lock.
 
 ```sh
-kitcrate update              # every collection
-kitcrate update web-security # just one
+npx kitcrate update              # every collection
+npx kitcrate update web-security # just one
 ```
 
 | Argument | Meaning |
@@ -98,8 +98,8 @@ kitcrate update web-security # just one
 Remove a collection from `kitcrate-lock.json` and delete only the skills kitcrate installed itself.
 
 ```sh
-kitcrate remove web-security
-kitcrate remove web-security --yes
+npx kitcrate remove web-security
+npx kitcrate remove web-security --yes
 ```
 
 A skill is deleted only when it is in the collection's `skills`, is **not** in its `preexisting`, is
@@ -113,8 +113,8 @@ One entry per installed (collection, skill) pair: the skill and its path, the ag
 for, the collection that brought it, and the skill's own source.
 
 ```sh
-kitcrate list
-kitcrate list --json
+npx kitcrate list
+npx kitcrate list --json
 ```
 
 ```
@@ -147,9 +147,9 @@ Source: aave/skills
 Check a `collection.json` and the skills it references, reporting every problem found.
 
 ```sh
-kitcrate validate
-kitcrate validate path/to/collection.json
-kitcrate validate --json
+npx kitcrate validate
+npx kitcrate validate path/to/collection.json
+npx kitcrate validate --json
 ```
 
 | Argument | Meaning |
@@ -170,8 +170,8 @@ details, write `collection.json` and a `.gitignore`, commit, tag `v0.1.0`, and c
 repository.
 
 ```sh
-kitcrate create
-kitcrate create path/to/skills --yes
+npx kitcrate create
+npx kitcrate create path/to/skills --yes
 ```
 
 | Argument | Meaning |
@@ -204,8 +204,8 @@ Publish a **change to a collection that already exists**: add new skills to it, 
 to the members it already carries.
 
 ```sh
-kitcrate publish
-kitcrate publish web-security --yes
+npx kitcrate publish
+npx kitcrate publish web-security --yes
 ```
 
 | Argument | Meaning |

@@ -80,7 +80,7 @@ Under `--yes` (or `--json`, or a piped run) kitcrate will not pick one of severa
 Name it, as the next line of the message lists:
 
 ```sh
-kitcrate publish web-security
+npx kitcrate publish web-security
 ```
 
 The same applies interactively: with more than one candidate you get a picker rather than a guess.
@@ -101,8 +101,8 @@ Any member removed by the new manifest, or any change to the manifest hash, is d
 need `--yes`. Read what is listed and pass the flag when it is what you meant:
 
 ```sh
-kitcrate update
-kitcrate update web-security --yes
+npx kitcrate update
+npx kitcrate update web-security --yes
 ```
 
 ## `kitcrate install` fails on a mismatched `manifestHash`
@@ -111,7 +111,7 @@ That is the check doing its job: the collection at its ref is not the one the lo
 take the change deliberately —
 
 ```sh
-kitcrate update web-security
+npx kitcrate update web-security
 ```
 
 — or find out what moved. If the collection's author force-pushed a mutable ref, the fix on their side
@@ -123,8 +123,8 @@ Expected. `update` re-resolves the same ref it was added with, so a collection a
 re-resolves to `v1.2.0`. To move to a newer tag:
 
 ```sh
-kitcrate remove web-security
-kitcrate add github:acme/web-security@v1.3.0
+npx kitcrate remove web-security
+npx kitcrate add github:acme/web-security@v1.3.0
 ```
 
 Pinning is a choice to stop moving; unpinning it is a choice too.

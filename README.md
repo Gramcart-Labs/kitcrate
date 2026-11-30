@@ -19,24 +19,32 @@ The `skills` CLI installs individual skills but has no notion of a *collection*.
 Git is the backend — no server, no registry. GitHub access goes through the `gh` CLI, never a custom OAuth flow.
 
 ```
-kitcrate add acme/web-security     # install a whole collection
-kitcrate list                      # what's installed, and where each skill came from
-kitcrate update                    # pull the latest from every collection
-kitcrate create                    # publish a brand-new collection
-kitcrate publish                   # push a change to a collection that already exists
+npx kitcrate add acme/web-security     # install a whole collection
+npx kitcrate list                      # what's installed, and where each skill came from
+npx kitcrate update                    # pull the latest from every collection
+npx kitcrate create                    # publish a brand-new collection
+npx kitcrate publish                   # push a change to a collection that already exists
 ```
 
 ---
 
 ## Installation
 
-From npm:
+Run it without installing anything:
+
+```sh
+npx kitcrate add acme/web-security
+```
+
+Or install it globally, which puts `kitcrate` on your `PATH`:
 
 ```sh
 npm install -g kitcrate
 # or
 pnpm add -g kitcrate
 ```
+
+The examples below use `npx kitcrate`; drop the `npx` if you installed it globally.
 
 Requires Node `>=22.20.0` and the [`gh` CLI](https://cli.github.com/) authenticated against GitHub:
 
@@ -84,9 +92,9 @@ gh auth status
 Fetch `collection.json`, install its member skills, and record the collection in `kitcrate-lock.json`.
 
 ```sh
-kitcrate add acme/web-security
-kitcrate add github:acme/web-security@v1.2.0
-kitcrate add acme/web-security --global     # install globally, no prompt
+npx kitcrate add acme/web-security
+npx kitcrate add github:acme/web-security@v1.2.0
+npx kitcrate add acme/web-security --global     # install globally, no prompt
 ```
 
 - Asks whether to install into the project or globally (`--yes`, `--json`, `--global`, or a non-TTY run skips the prompt and assumes the project).
@@ -97,7 +105,7 @@ kitcrate add acme/web-security --global     # install globally, no prompt
 Restore every collection from `kitcrate-lock.json` into the scope each one was installed at, verifying each `manifestHash`. Re-runs cleanly after a fresh clone of the project.
 
 ```sh
-kitcrate install
+npx kitcrate install
 ```
 
 ### `kitcrate update [name]`
@@ -105,8 +113,8 @@ kitcrate install
 Re-resolve each collection's ref and diff the new manifest against the locked one, adding, removing, or bumping member skills, then rewrite the lockfile.
 
 ```sh
-kitcrate update          # every collection
-kitcrate update web-security
+npx kitcrate update          # every collection
+npx kitcrate update web-security
 ```
 
 - New members are installed from their own source; removed members are removed (respecting ownership rules).
@@ -117,7 +125,7 @@ kitcrate update web-security
 Remove a collection from the lockfile and delete **only the skills kitcrate installed itself**.
 
 ```sh
-kitcrate remove web-security
+npx kitcrate remove web-security
 ```
 
 - Never deletes a skill that was already present when the collection was added, or that another collection claims.
@@ -145,8 +153,8 @@ Source: acme/webtools
 Check a `collection.json` and the skills it references, reporting every problem found.
 
 ```sh
-kitcrate validate            # ./collection.json
-kitcrate validate path/to/collection.json
+npx kitcrate validate            # ./collection.json
+npx kitcrate validate path/to/collection.json
 ```
 
 ### `kitcrate create [path]`
@@ -154,8 +162,8 @@ kitcrate validate path/to/collection.json
 Publish a brand-new collection. It discovers the skills in a directory, prompts for the collection's details, writes `collection.json` and a `.gitignore`, commits, tags `v0.1.0`, and creates the GitHub repository.
 
 ```sh
-kitcrate create                          # interactive
-kitcrate create path/to/skills --yes     # take every skill, publish private
+npx kitcrate create                          # interactive
+npx kitcrate create path/to/skills --yes     # take every skill, publish private
 ```
 
 - Discovers skills with the `skills` CLI's own discovery, so nested `.agents/skills/<name>/SKILL.md` folders are found.
@@ -171,8 +179,8 @@ kitcrate create path/to/skills --yes     # take every skill, publish private
 Publish a **change to a collection that already exists**. It asks which collection, lists the skills it doesn't have yet, and copies the chosen ones — plus any local changes to members it already carries — into the collection's repository.
 
 ```sh
-kitcrate publish                       # pick the collection interactively
-kitcrate publish web-security --yes    # add every new skill, publish private
+npx kitcrate publish                       # pick the collection interactively
+npx kitcrate publish web-security --yes    # add every new skill, publish private
 ```
 
 - **Candidates** are every collection in the project's `kitcrate-lock.json` (labelled with its scope) plus every repository among the globally installed skills.
@@ -213,13 +221,13 @@ skills add aave/account-activity
 
 # publish a collection of them
 cd ~/my-skills
-kitcrate create
+npx kitcrate create
 # pick a name, description, and the skills to include
 # -> creates github:<you>/my-skills, tags v0.1.0
 
 # later, add a new skill and push the change
 cd ~/my-skills
-kitcrate publish
+npx kitcrate publish
 # tick the new skill -> collection bumps to v0.1.1, pushed
 ```
 
@@ -227,11 +235,11 @@ kitcrate publish
 
 ```sh
 # in your project
-kitcrate add github:<you>/my-skills
-kitcrate list                     # see the skills and where they came from
+npx kitcrate add github:<you>/my-skills
+npx kitcrate list                     # see the skills and where they came from
 
 # when the author publishes a new version
-kitcrate update
+npx kitcrate update
 ```
 
 ---

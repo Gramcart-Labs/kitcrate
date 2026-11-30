@@ -29,7 +29,7 @@ A collection is a git repository with a `collection.json` at its root. Install o
 
 ```sh
 cd my-project
-kitcrate add acme/web-security
+npx kitcrate add acme/web-security
 ```
 
 You will be asked where the skills should go:
@@ -43,20 +43,20 @@ kitcrate command reads it from there, so nobody has to remember which collection
 To skip the question:
 
 ```sh
-kitcrate add acme/web-security --yes        # this project
-kitcrate add acme/web-security --global     # globally
+npx kitcrate add acme/web-security --yes        # this project
+npx kitcrate add acme/web-security --global     # globally
 ```
 
 A collection also takes an optional git ref. This is how you pin one:
 
 ```sh
-kitcrate add github:acme/web-security@v1.2.0
+npx kitcrate add github:acme/web-security@v1.2.0
 ```
 
 ## See what you have
 
 ```sh
-kitcrate list
+npx kitcrate list
 ```
 
 One entry per skill, showing where it is installed, which agents it is installed for, the collection
@@ -81,8 +81,8 @@ Add `--json` for a machine-readable version.
 ## Keep it up to date
 
 ```sh
-kitcrate update              # every collection
-kitcrate update web-security # just one
+npx kitcrate update              # every collection
+npx kitcrate update web-security # just one
 ```
 
 This re-resolves each collection's ref and compares the new `collection.json` with the one you have
@@ -91,7 +91,7 @@ locked. New member skills are installed, dropped ones are removed, and the lock 
 `update` refuses to remove skills without `--yes`, so a destructive change is never silent:
 
 ```sh
-kitcrate update --yes
+npx kitcrate update --yes
 ```
 
 ## Start over somewhere else
@@ -99,7 +99,7 @@ kitcrate update --yes
 Commit `kitcrate-lock.json`. On another machine, or after a fresh clone:
 
 ```sh
-kitcrate install
+npx kitcrate install
 ```
 
 This restores every collection into the scope it was installed at and checks each one's
@@ -109,7 +109,7 @@ installing something else.
 ## Remove a collection
 
 ```sh
-kitcrate remove web-security
+npx kitcrate remove web-security
 ```
 
 kitcrate deletes only the skills **it** installed. A skill that was already there when you added the
