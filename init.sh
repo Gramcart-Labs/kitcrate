@@ -34,6 +34,15 @@ else
   npx tsc --noEmit
 fi
 
+# Build before the tests: an entry-point test runs the built dist/ bundle, so the
+# artifact must exist before the suite runs.
+echo "=== Build ==="
+if node -e "const s=require('./package.json').scripts||{}; process.exit(s.build?0:1)"; then
+  [ "$PM" = "npm" ] && npm run build || "$PM" run build
+else
+  echo "No build script; skipping"
+fi
+
 echo "=== Lint ==="
 if node -e "const s=require('./package.json').scripts||{}; process.exit(s.lint?0:1)"; then
   [ "$PM" = "npm" ] && npm run lint || "$PM" run lint
@@ -46,13 +55,6 @@ if node -e "const s=require('./package.json').scripts||{}; process.exit(s.test?0
   [ "$PM" = "npm" ] && npm test || "$PM" test
 else
   echo "No test script; skipping"
-fi
-
-echo "=== Build ==="
-if node -e "const s=require('./package.json').scripts||{}; process.exit(s.build?0:1)"; then
-  [ "$PM" = "npm" ] && npm run build || "$PM" run build
-else
-  echo "No build script; skipping"
 fi
 
 echo "=== Verification Complete ==="

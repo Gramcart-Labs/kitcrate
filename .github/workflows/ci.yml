@@ -28,11 +28,13 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # Build before the tests: an entry-point test spawns the built dist/cli.js
+      # bundle, so the artifact must exist before the suite runs.
+      - name: Build
+        run: pnpm build
+
       - name: Lint
         run: pnpm lint
 
       - name: Test
         run: pnpm test
-
-      - name: Build
-        run: pnpm build
