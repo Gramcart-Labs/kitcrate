@@ -1,0 +1,122 @@
+# Getting started
+
+## Requirements
+
+- **Node.js `>=22.20.0`.** kitcrate depends on the `skills` package, which requires this.
+- **`git`** on `PATH` — kitcrate shells out to it rather than reimplementing it.
+- **`gh`** ([GitHub CLI](https://cli.github.com)) on `PATH`, authenticated — needed by `create` and
+  `publish`.
+
+kitcrate checks for these before a command does any work, and says which one is missing and how to
+get it. `kitcrate list` and `kitcrate validate` need neither.
+
+```sh
+gh auth status
+```
+
+## Install
+
+```sh
+npm install -g kitcrate
+# or
+pnpm add -g kitcrate
+```
+
+## Install a collection
+
+A collection is a git repository with a `collection.json` at its root. Install one by its
+`owner/repo`:
+
+```sh
+cd my-project
+kitcrate add acme/web-security
+```
+
+You will be asked where the skills should go:
+
+- **This project** — into `my-project/.agents/skills`. The default.
+- **Globally** — into `~/.agents/skills`, shared by every project on the machine.
+
+The choice is recorded per collection in `kitcrate-lock.json`, which you should commit. Every later
+kitcrate command reads it from there, so nobody has to remember which collection went where.
+
+To skip the question:
+
+```sh
+kitcrate add acme/web-security --yes        # this project
+kitcrate add acme/web-security --global     # globally
+```
+
+A collection also takes an optional git ref. This is how you pin one:
+
+```sh
+kitcrate add github:acme/web-security@v1.2.0
+```
+
+## See what you have
+
+```sh
+kitcrate list
+```
+
+One entry per skill, showing where it is installed, which agents it is installed for, the collection
+that brought it, and the skill's own repository:
+
+```
+account-activity ~/my-project/.agents/skills/account-activity
+
+Agents: Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode +2 more
+
+Collection: acme/web-security
+
+Source: aave/skills
+```
+
+`Collection:` is the collection you installed. `Source:` is the repository that skill actually comes
+from — a collection can gather skills from several repositories, and it is the skill's own repo you
+fix a bug in.
+
+Add `--json` for a machine-readable version.
+
+## Keep it up to date
+
+```sh
+kitcrate update              # every collection
+kitcrate update web-security # just one
+```
+
+This re-resolves each collection's ref and compares the new `collection.json` with the one you have
+locked. New member skills are installed, dropped ones are removed, and the lock entry is rewritten.
+
+`update` refuses to remove skills without `--yes`, so a destructive change is never silent:
+
+```sh
+kitcrate update --yes
+```
+
+## Start over somewhere else
+
+Commit `kitcrate-lock.json`. On another machine, or after a fresh clone:
+
+```sh
+kitcrate install
+```
+
+This restores every collection into the scope it was installed at and checks each one's
+`manifestHash`, so a collection that changed underneath you fails loudly instead of quietly
+installing something else.
+
+## Remove a collection
+
+```sh
+kitcrate remove web-security
+```
+
+kitcrate deletes only the skills **it** installed. A skill that was already there when you added the
+collection, or that another collection also claims, stays. See [Concepts](concepts.md#ownership).
+
+## Next
+
+- Publishing your own collection: [Writing a collection](writing-a-collection.md).
+- Adding skills to a collection later: [Publishing changes](publishing-changes.md).
+- Every option: [Commands](commands.md).

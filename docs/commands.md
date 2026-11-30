@@ -1,0 +1,228 @@
+# Commands
+
+```sh
+kitcrate <command> [args]
+```
+
+Every command answers `--help` (or `-h`) with its usage, and works on a piped, non-interactive run.
+Run `kitcrate <command> --help` for the same text from the CLI.
+
+## Global options
+
+| Flag | Effect |
+|---|---|
+| `--yes` | Non-interactive. `add` installs into this project; `update`, `remove`, and `publish` proceed without asking. |
+| `--json` | Machine-readable output. Suppresses the spinner and all colour, and implies `--yes` for any prompt. |
+| `--global` | **`add` only.** Install into `~/.agents/skills` instead of the project. Other commands read the scope from the lockfile. |
+| `--debug` | Print a stack trace on error instead of a one-line message. |
+| `--allow-secrets` | Accepted and ignored. Secret findings never block a publish; the flag remains so older scripts keep working. |
+| `--help`, `-h` | Command-specific usage. Answered by the dispatcher, so it never reaches a command as an argument. |
+
+## What each command needs
+
+kitcrate shells out to `git`, and to `gh` for GitHub. It checks for the tools it needs **before it
+does any work**, and stops with a message naming the missing tool, what it needs it for, and where to
+get it.
+
+| Command | Needs |
+|---|---|
+| `add`, `install`, `update`, `remove` | `git` |
+| `create`, `publish` | `git` and `gh` |
+| `list`, `validate` | neither |
+
+`--help` works without either tool.
+
+## `kitcrate add <source>`
+
+Fetch `collection.json`, install its member skills, and record the collection in `kitcrate-lock.json`.
+
+```sh
+kitcrate add acme/web-security
+kitcrate add github:acme/web-security@v1.2.0
+kitcrate add acme/web-security --global
+```
+
+| Argument | Meaning |
+|---|---|
+| `<source>` | `owner/repo[@ref]`, `github:owner/repo[@ref]`, a git URL, or a local path. |
+
+- Asks where to install: **this project** or **globally**. `--yes`, `--json`, `--global`, or a non-TTY
+  run skips the question and takes the project scope.
+- Installs each member from the source its own manifest entry names, at that entry's ref. Members
+  sharing a source and a ref go out in one `skills` call.
+- Records every member skill that was already installed in `preexisting`, so `remove` will not touch
+  it later. If a preexisting skill differs in source or commit from what the collection wants,
+  kitcrate warns and asks — or fails under `--yes`.
+- Refuses when a collection of the same name is already in the lockfile. Use `update` for that.
+
+## `kitcrate install`
+
+Restore every collection in `kitcrate-lock.json` into the scope it was installed at, verifying each
+`manifestHash`.
+
+```sh
+kitcrate install
+```
+
+- The command for a fresh clone, or a second machine: commit the lockfile, not the skills.
+- A collection whose `manifestHash` no longer matches fails loudly. It does not install something
+  else quietly.
+- Installs only members that are not already present *in that scope*.
+- No confirmation prompt. `--yes` is accepted and does nothing.
+
+## `kitcrate update [name]`
+
+Re-resolve a collection's ref, diff its new manifest against the locked one, and rewrite the lock.
+
+```sh
+kitcrate update              # every collection
+kitcrate update web-security # just one
+```
+
+| Argument | Meaning |
+|---|---|
+| `[name]` | The collection to update. Omitted means all of them. |
+
+- Members the manifest has gained are installed, each from **their own** source.
+- Members it has dropped are removed — unless `preexisting` or another installed collection claims
+  them, in which case they stay and the command says so.
+- Without `--yes`, a destructive change (any member removed, or the manifest hash changed) stops the
+  run and prints what it *would* do. `update` never prompts for a yes/no; it reports and exits 1.
+- Pinned on purpose? A collection added as `@v1.2.0` re-resolves to `v1.2.0`, so `update` changes
+  nothing. kitcrate has no `--ref` flag; to move to a new tag, `remove` then `add` (or edit
+  `kitcrate-lock.json`, bearing in mind the `commit` and `manifestHash` you leave behind will be
+  checked).
+
+## `kitcrate remove <name>`
+
+Remove a collection from `kitcrate-lock.json` and delete only the skills kitcrate installed itself.
+
+```sh
+kitcrate remove web-security
+kitcrate remove web-security --yes
+```
+
+A skill is deleted only when it is in the collection's `skills`, is **not** in its `preexisting`, is
+not claimed by another installed collection, and its `skills-lock.json` entry still matches what
+kitcrate installed. Otherwise it is left in place and reported. Without `--yes`, the command prints
+what it would delete and exits 1. See [Ownership](concepts.md#ownership).
+
+## `kitcrate list`
+
+One entry per installed (collection, skill) pair: the skill and its path, the agents it is installed
+for, the collection that brought it, and the skill's own source.
+
+```sh
+kitcrate list
+kitcrate list --json
+```
+
+```
+account-activity ~/my-project/.agents/skills/account-activity
+
+Agents: Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode +2 more
+
+Collection: acme/web-security
+
+Source: aave/skills
+```
+
+- The path is abbreviated with `~` for the home directory.
+- The agents line shows five display names, then `+N more`.
+- `Collection:` and `Source:` render a GitHub source as `owner/repo`. A local path or another
+  host's URL is shown as it is rather than guessed at. The JSON keeps the raw source.
+- Coloured on a terminal, plain when piped. A loading spinner appears only if the wait outlasts
+  300 ms, and never under `--json` or off a terminal.
+- Reads only the scopes your collections use: the global scope is the expensive half, and a
+  project-only project should not pay for it.
+- A skill is matched by name **and** scope, so a global skill sharing a name with a project member
+  never lends its path or source to the project's entry.
+
+`--json` shape: a top-level object with `collections` (the provenance of each: `name`, `source`,
+`scope`, `ref`, `commit`, `manifestHash`, `only`) and `skills` (one row per skill: `name`, `path`,
+`agents` as `{id, name}`, `collection`, `source`, `preexisting`, `scope`).
+
+## `kitcrate validate [path]`
+
+Check a `collection.json` and the skills it references, reporting every problem found.
+
+```sh
+kitcrate validate
+kitcrate validate path/to/collection.json
+kitcrate validate --json
+```
+
+| Argument | Meaning |
+|---|---|
+| `[path]` | The manifest to check. Defaults to `./collection.json`. |
+
+- A schema error is an **error** (exit 1).
+- A member skill that cannot be found in its source is a **warning** (exit 0, but reported), so a
+  manifest naming a skill in a repository kitcrate cannot reach still validates.
+- A member whose `source` is `.` is the collection's own skill: it is resolved beside the manifest
+  under validation, never over the network, so a collection kitcrate created does not warn about
+  itself.
+
+## `kitcrate create [path]`
+
+Publish a **new** collection: discover the skills in a directory, prompt for the collection's
+details, write `collection.json` and a `.gitignore`, commit, tag `v0.1.0`, and create the GitHub
+repository.
+
+```sh
+kitcrate create
+kitcrate create path/to/skills --yes
+```
+
+| Argument | Meaning |
+|---|---|
+| `[path]` | Directory holding to publish. Defaults to the current directory. |
+
+- Discovers skills with the `skills` CLI's own discovery, so nested `.agents/skills/<name>/SKILL.md`
+  folders are found.
+- Prompts for name (normalized to the convention), description, and visibility — private by default,
+  public needs a second explicit confirmation.
+- Then a skill picker: **space toggles, enter finalises, nothing pre-ticked**. `--yes` or `--json`
+  takes every discovered skill.
+- Each member's own `owner/repo` is recorded in the manifest, read from the lockfile the `skills` CLI
+  wrote when you installed it. A skill kitcrate cannot attribute records `.`, and the command says
+  which ones and why.
+- Writes a `.gitignore` that ignores `.env` and `.env.*` but keeps `!.env.example`.
+- Stages only `collection.json`, `.gitignore`, and the selected skill folders — never `git add .`.
+  Refuses outright if the repository already had staged changes, since the commit takes the whole
+  index.
+- Credential files are unstaged, so they stay on disk and never reach the remote. Secret findings are
+  reported and do not block the publish.
+- Picks a free remote name: `origin` if it is free, else `github`. Never renames or removes yours. If
+  both are taken, it stops before the commit.
+- Retryable: an index already matching `HEAD` skips the commit, and a `v0.1.0` tag kitcrate itself
+  made moves to the new commit. A tag kitcrate did not make is left alone and the publish stops.
+
+## `kitcrate publish [name]`
+
+Publish a **change to a collection that already exists**: add new skills to it, and push local edits
+to the members it already carries.
+
+```sh
+kitcrate publish
+kitcrate publish web-security --yes
+```
+
+| Argument | Meaning |
+|---|---|
+| `[name]` | The collection to publish. Omitted means ask. |
+
+- Candidates are every collection in `kitcrate-lock.json` (labelled with its scope) plus every
+  repository among the globally installed skills.
+- Clones the collection's repository into a temporary directory. **Your working tree is never
+  written to.**
+- Offers the installed skills it does not already list, with the same picker `create` uses, and
+  copies the chosen ones in as `.` members.
+- Copies local changes to members whose source is `.`; for a member served by another repository it
+  reports the difference instead, along with where to commit it. See
+  [Publishing changes](publishing-changes.md).
+- Bumps the patch version, commits as `chore: collection <name> v<version>`, tags `v<version>`, pushes.
+- `gh api repos/{owner}/{repo} --jq .permissions.push` decides the destination: with push access, the
+  collection's own repository; without it, a new private repository under your account.
+- Nothing to publish is not a release: if no skill was added and no member changed, no version is
+  raised and nothing is pushed.

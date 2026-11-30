@@ -246,6 +246,23 @@ kitcrate update
 
 ---
 
+## Documentation
+
+Full guides live in [`docs/`](docs/README.md):
+
+| Guide | What it covers |
+|---|---|
+| [Getting started](docs/getting-started.md) | Install kitcrate, install your first collection, publish your own |
+| [Concepts](docs/concepts.md) | Skills, collections, the manifest, the lockfile, install scope, ownership |
+| [Commands](docs/commands.md) | Every command, its arguments, options, and what it changes |
+| [Writing a collection](docs/writing-a-collection.md) | What goes in `collection.json`, how members resolve, how to publish |
+| [Publishing changes](docs/publishing-changes.md) | `kitcrate publish`: adding skills to an existing collection |
+| [Security](docs/security.md) | Credential files, the secret scan, and what kitcrate refuses to push |
+| [Reference](docs/reference.md) | File formats, exit codes, environment variables, on-disk layout |
+| [Troubleshooting](docs/troubleshooting.md) | The failures you are likely to hit, and what each one means |
+
+---
+
 ## Development
 
 ```sh
