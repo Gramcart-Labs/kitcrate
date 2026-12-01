@@ -6,3 +6,9 @@ dist/
 # Agent scratch space
 todo.md
 .claude/
+
+# kitcrate is a tool that writes these in a consumer project; its own repository
+# is never one, so a stray `kitcrate add` run from here must not commit them.
+.agents/
+skills-lock.json
+kitcrate-lock.json
