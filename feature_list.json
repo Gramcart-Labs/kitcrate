@@ -249,7 +249,7 @@
         "feat-003",
         "feat-014"
       ],
-      "status": "in-progress",
+      "status": "not-started",
       "evidence": ""
     },
     {
@@ -269,36 +269,6 @@
       "dependencies": [
         "feat-016",
         "feat-019"
-      ],
-      "status": "done",
-      "evidence": "pnpm typecheck, lint, test (215 passed, 20 files) and build pass. add and install called listInstalledSkills with no scope, reading both the project and the global lock; each now passes the scope it operates on, so a project-scope add/install stops reading the global scope entirely. Measured on this machine: the add.test.ts read path dropped from ~4.3s to ~0.8s, and the whole-file timeout count fell from 4 to 0. vitest testTimeout raised to 30s because the add/install/remove integration suites install real skills into the global scope (linked into every agent directory), which is a few seconds of genuine work on a real machine, well past the 5s default."
-    },
-    {
-      "id": "feat-024",
-      "name": "Create a collection straight from a collection.json",
-      "description": "kitcrate create only published from a directory it scanned and a picker it ran. It now also accepts an existing collection.json directly: point create at a manifest (a .json path or a directory holding one) and it publishes the collection from it, staging a . (this-collection) member\u2019s local folder and treating an owner/repo member as a reference consumers install from their own repo. No discovery, no picker; the manifest already chose the members.",
-      "dependencies": [
-        "feat-014"
-      ],
-      "status": "in-progress",
-      "evidence": ""
-    },
-    {
-      "id": "feat-025",
-      "name": "Search to narrow the create skill picker",
-      "description": "The picker listed every discovered skill at once. Typing now filters the shown list to the skills whose name matches the query, so a large discovery set can be narrowed while ticking; the ticked set and the final selection are unaffected by the filter, and escape clears it.",
-      "dependencies": [
-        "feat-013"
-      ],
-      "status": "done",
-      "evidence": "pnpm typecheck, lint, test (221 passed, 21 files) and build pass. Typing in the create/publish skill picker now filters the shown rows to those whose name contains the query, case-insensitively; a search line shows the live query and the match count, and backspace removes a character. MultiSelectPrompt keeps ticked values separate from shown rows, so filtering never loses a selection and Enter submits the full ticked set; the submit line names ticked skills from the full set, not the filtered view. clack a/i shortcuts (select-all/invert) are disabled so those letters type into the filter. test/pick-skills.test.ts unit-tests the pure filterOptions (empty/whitespace, case-insensitive mid-string match, no-match, order preserved). Verified on a real pty: create with 5 skills, typing al showed search: al 3/5 listing only the al skills, space ticked the first filtered row, and collection.json ended up with exactly that one member, beta/gamma excluded."
-    },
-    {
-      "id": "feat-026",
-      "name": "Faster reads: scope the add and install lookups",
-      "description": "add and install called listInstalledSkills with no scope, which reads both the project and the global lock; the global scan is the expensive half (~8s vs ~68ms here). Each already knows the scope it operates on, so each now passes it, and a project-scope add/install stops reading the global scope entirely.",
-      "dependencies": [
-        "feat-016"
       ],
       "status": "done",
       "evidence": "pnpm typecheck, lint, test (215 passed, 20 files) and build pass. add and install called listInstalledSkills with no scope, reading both the project and the global lock; each now passes the scope it operates on, so a project-scope add/install stops reading the global scope entirely. Measured on this machine: the add.test.ts read path dropped from ~4.3s to ~0.8s, and the whole-file timeout count fell from 4 to 0. vitest testTimeout raised to 30s because the add/install/remove integration suites install real skills into the global scope (linked into every agent directory), which is a few seconds of genuine work on a real machine, well past the 5s default."
