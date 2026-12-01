@@ -76,10 +76,11 @@ export async function addCommand(argv: string[], options: CommandOptions): Promi
     }
 
     // 5. Determine preexisting skills in the chosen scope (already installed).
-    const installedSkills = await listInstalledSkills({ cwd });
-    const installedNames = new Set(
-      installedSkills.filter((s) => s.scope === scope).map((s) => s.name)
-    );
+    // Only that scope is read: the global scope holds a copy of every skill for every
+    // agent on the machine, so reading it here just to discard it is the expensive
+    // half of the command for nothing.
+    const installedSkills = await listInstalledSkills({ cwd, scope });
+    const installedNames = new Set(installedSkills.map((s) => s.name));
     const requestedSkills = manifest.skills.map((s) => s.skill);
     const preexisting = requestedSkills.filter((name) => installedNames.has(name));
 

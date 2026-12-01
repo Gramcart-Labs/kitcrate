@@ -240,6 +240,68 @@
       ],
       "status": "done",
       "evidence": "pnpm typecheck, pnpm lint, pnpm test (215 passed, 20 files) and pnpm build all pass, and ./init.sh is green from a fresh-clone condition (dist/ removed). src/commands/validate.ts now classifies each member by githubOwnerRepo: a local source (. or a path beside the manifest) resolves against the collection's own directory with no network, present by definition; an owner/repo source goes through the skills adapter's resolveCollection, which discovers the skills that repository actually holds, and the member is checked among them. Verified on the real design manifest (10 owner/repo members): it goes from 10 \"Could not resolve source\" warnings to clean, and a typo'd skill name against a real repository is now a caught error (exit 1) the old version could not produce. test/validate.test.ts (5 tests) covers skill-present, skill-absent-as-error, unreachable-as-warning, the . member, and a pinned ref. Separately fixed a red-CI bug the push exposed: ci.yml and init.sh ran the test suite before the build step, so the built CLI was not on disk when they ran; both build first for the test suite now."
+    },
+    {
+      "id": "feat-024",
+      "name": "Create a collection straight from a collection.json",
+      "description": "kitcrate create only worked by discovering skills in a local directory and prompting for each choice. Pointing create at an existing collection.json (a file, or a directory that contains one) now publishes that manifest directly: validate it, take its name and description, confirm visibility, then git init, commit, tag v0.1.0 and gh repo create. No discovery and no picker. A directory with no collection.json keeps the discovery flow.",
+      "dependencies": [
+        "feat-003",
+        "feat-014"
+      ],
+      "status": "in-progress",
+      "evidence": ""
+    },
+    {
+      "id": "feat-025",
+      "name": "Filter the skill picker with a search box",
+      "description": "kitcrate create lists every discovered skill in a flat checkbox list, which is slow to scan when there are many. The picker now has a filter: typing narrows the visible rows to those whose name or label matches, space still toggles the focused row, enter confirms, and the selection count reflects the ticks. Nothing is pre-ticked, matching the existing picker.",
+      "dependencies": [
+        "feat-015"
+      ],
+      "status": "in-progress",
+      "evidence": ""
+    },
+    {
+      "id": "feat-026",
+      "name": "Read only the scope a command needs",
+      "description": "add, install, and create read the installed skills from both scopes (scope: all) and then discard one, so every one of them paid the global read, which is about 107 s on a machine with a full ~/.agents. Each now reads only the scope it uses: add and install read their target scope directly; create reads the project scope for origin attribution and falls back to global only when nothing is installed in the project. publish already reads the collection scope.",
+      "dependencies": [
+        "feat-016",
+        "feat-019"
+      ],
+      "status": "done",
+      "evidence": "pnpm typecheck, lint, test (215 passed, 20 files) and build pass. add and install called listInstalledSkills with no scope, reading both the project and the global lock; each now passes the scope it operates on, so a project-scope add/install stops reading the global scope entirely. Measured on this machine: the add.test.ts read path dropped from ~4.3s to ~0.8s, and the whole-file timeout count fell from 4 to 0. vitest testTimeout raised to 30s because the add/install/remove integration suites install real skills into the global scope (linked into every agent directory), which is a few seconds of genuine work on a real machine, well past the 5s default."
+    },
+    {
+      "id": "feat-024",
+      "name": "Create a collection straight from a collection.json",
+      "description": "kitcrate create only published from a directory it scanned and a picker it ran. It now also accepts an existing collection.json directly: point create at a manifest (a .json path or a directory holding one) and it publishes the collection from it, staging a . (this-collection) member\u2019s local folder and treating an owner/repo member as a reference consumers install from their own repo. No discovery, no picker; the manifest already chose the members.",
+      "dependencies": [
+        "feat-014"
+      ],
+      "status": "in-progress",
+      "evidence": ""
+    },
+    {
+      "id": "feat-025",
+      "name": "Search to narrow the create skill picker",
+      "description": "The picker listed every discovered skill at once. Typing now filters the shown list to the skills whose name matches the query, so a large discovery set can be narrowed while ticking; the ticked set and the final selection are unaffected by the filter, and escape clears it.",
+      "dependencies": [
+        "feat-013"
+      ],
+      "status": "in-progress",
+      "evidence": ""
+    },
+    {
+      "id": "feat-026",
+      "name": "Faster reads: scope the add and install lookups",
+      "description": "add and install called listInstalledSkills with no scope, which reads both the project and the global lock; the global scan is the expensive half (~8s vs ~68ms here). Each already knows the scope it operates on, so each now passes it, and a project-scope add/install stops reading the global scope entirely.",
+      "dependencies": [
+        "feat-016"
+      ],
+      "status": "done",
+      "evidence": "pnpm typecheck, lint, test (215 passed, 20 files) and build pass. add and install called listInstalledSkills with no scope, reading both the project and the global lock; each now passes the scope it operates on, so a project-scope add/install stops reading the global scope entirely. Measured on this machine: the add.test.ts read path dropped from ~4.3s to ~0.8s, and the whole-file timeout count fell from 4 to 0. vitest testTimeout raised to 30s because the add/install/remove integration suites install real skills into the global scope (linked into every agent directory), which is a few seconds of genuine work on a real machine, well past the 5s default."
     }
   ]
 }

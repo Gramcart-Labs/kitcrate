@@ -66,11 +66,11 @@ export async function installCommand(_argv: string[], options: CommandOptions): 
         return 1;
       }
 
-      // Install any member skills not already installed in the collection's scope.
-      const installedSkills = await listInstalledSkills({ cwd });
-      const installedNames = new Set(
-        installedSkills.filter((s) => s.scope === entry.scope).map((s) => s.name)
-      );
+      // Install any member skills not already installed in the collection's scope. Only
+      // that scope is read; the global scope is the expensive half and is discarded
+      // here, since a collection is only ever restored into the scope it was added at.
+      const installedSkills = await listInstalledSkills({ cwd, scope: entry.scope });
+      const installedNames = new Set(installedSkills.map((s) => s.name));
       const skillsToInstall = entry.skills.filter((s) => !installedNames.has(s));
 
       let skillsRestored = 0;
