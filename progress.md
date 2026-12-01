@@ -350,3 +350,10 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   inside the source tree (`.agents/`, `skills-lock.json`, `kitcrate-lock.json`). Removed and
   gitignored. `feature_list.json` had feat-024/025/026 duplicated (29 entries, 26 unique); deduped
   to an ordered `feat-001…feat-026`.
+- Released on npm (0.1.3): the 0.1.2 → 0.1.3 release ships the three features above — create
+  straight from a collection.json, a searchable create/publish skill picker, and scoped
+  add/install reads. `package.json` declares `"skills": "^1.9.0"` (registry), so the tarball
+  carries only `dist/` + `LICENSE` + `README.md` + `package.json`. Verified live: `npm install
+  kitcrate@0.1.3` in a clean directory installs 0.1.3, and the shipped `create --help` documents
+  publishing from an existing `collection.json`. The `.npmrc` holding the token is gitignored and
+  removed after the publish; the token was never stored or committed.
