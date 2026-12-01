@@ -249,8 +249,8 @@
         "feat-003",
         "feat-014"
       ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "pnpm typecheck, lint, test (230 passed, 22 files) and build pass; the discovery suite (18 tests) is unchanged. kitcrate create auto-detects its input: a *.json path or a directory holding collection.json runs the manifest-driven flow, anything else runs discovery. Manifest mode validates with safeParseCollectionManifest, splits members by githubOwnerRepo \u2014 an owner/repo member is a reference consumers install from its own repo and stages nothing, a . (or local) member must have its folder beside the manifest and is staged after discovery locates it \u2014 asks only visibility, and runs the same publish tail (never git add ., credential exclusion, non-blocking secret scan, tag v<manifest.version>, gh repo create). create.ts was refactored so both modes share publishCollection and collectVisibility; discovery still writes v0.1.0. test/create-from-manifest.test.ts (9 tests) covers owner/repo-only, a . member staged while its owner/repo sibling is not copied in, unlisted skills left out, explicit path, missing member (named error, nothing committed), invalid/empty manifest (schema error), credential exclusion, and discovery still working. Verified on the built CLI against a local bare repo + gh stub: owner/repo-only commits [.gitignore, collection.json] at v0.1.0; a . member commits the folder at v0.2.0 with the owner/repo member absent."
     },
     {
       "id": "feat-025",
