@@ -259,8 +259,8 @@
       "dependencies": [
         "feat-015"
       ],
-      "status": "in-progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "pnpm typecheck, lint, test (221 passed, 21 files) and build pass. Typing in the create/publish skill picker now filters the shown rows to those whose name contains the query, case-insensitively; a search line shows the live query and the match count, and backspace removes a character. MultiSelectPrompt keeps ticked values separate from shown rows, so filtering never loses a selection and Enter submits the full ticked set; the submit line names ticked skills from the full set, not the filtered view. clack a/i shortcuts (select-all/invert) are disabled so those letters type into the filter. test/pick-skills.test.ts unit-tests the pure filterOptions (empty/whitespace, case-insensitive mid-string match, no-match, order preserved). Verified on a real pty: create with 5 skills, typing al showed search: al 3/5 listing only the al skills, space ticked the first filtered row, and collection.json ended up with exactly that one member, beta/gamma excluded."
     },
     {
       "id": "feat-026",
@@ -290,8 +290,8 @@
       "dependencies": [
         "feat-013"
       ],
-      "status": "in-progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "pnpm typecheck, lint, test (221 passed, 21 files) and build pass. Typing in the create/publish skill picker now filters the shown rows to those whose name contains the query, case-insensitively; a search line shows the live query and the match count, and backspace removes a character. MultiSelectPrompt keeps ticked values separate from shown rows, so filtering never loses a selection and Enter submits the full ticked set; the submit line names ticked skills from the full set, not the filtered view. clack a/i shortcuts (select-all/invert) are disabled so those letters type into the filter. test/pick-skills.test.ts unit-tests the pure filterOptions (empty/whitespace, case-insensitive mid-string match, no-match, order preserved). Verified on a real pty: create with 5 skills, typing al showed search: al 3/5 listing only the al skills, space ticked the first filtered row, and collection.json ended up with exactly that one member, beta/gamma excluded."
     },
     {
       "id": "feat-026",
