@@ -12,3 +12,4 @@ todo.md
 .agents/
 skills-lock.json
 kitcrate-lock.json
+.npmrc
