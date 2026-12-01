@@ -173,15 +173,27 @@ kitcrate only removes skills it installed itself.
 
 ### `kitcrate create` flow
 
+`create` has two inputs and one publish tail. It **auto-detects** the input: a `*.json` path, or a
+directory holding a `collection.json`, is the manifest-driven flow; anything else is discovery.
+
+**Discovery flow.**
+
 1. Discover skills with the `skills` CLI's own discovery (`resolveSource` on the local directory). Never hand-roll a scan or parse `SKILL.md` frontmatter.
 2. Validate each; show errors.
 3. Prompt for name, description, visibility (default **private**; confirm explicitly if public).
-4. Multi-select skills to include: space toggles, Enter finalizes. The list shows skill names only, each starting as an empty box that becomes a green tick when ticked. Nothing is pre-ticked; the author chooses what goes in.
-5. Write a `.gitignore` that ignores `.env` and `.env.*` but keeps `!.env.example`.
-6. Write `collection.json`. Default mode is references; offer "copy skills into the repo" as an option.
-7. `git init`, then stage only `collection.json`, `.gitignore`, and the selected skill folders. Never `git add .`.
+4. Multi-select skills to include: space toggles, Enter finalizes. **Typing filters the list** to the skills whose name contains the query, so a large set can be narrowed while ticking; a ticked skill stays ticked even when the filter hides it. Nothing is pre-ticked; the author chooses what goes in.
+5. Write `collection.json` (version `0.1.0`) and a `.gitignore` that ignores `.env` and `.env.*` but keeps `!.env.example`.
+
+**Manifest flow** — publish from a `collection.json` the author already wrote:
+
+1. Read and validate it with the schema (a manifest kitcrate cannot use is a hard stop, never reinterpreted as discovery).
+2. Split members by `githubOwnerRepo`: an `owner/repo` member is a **reference** (consumers install it from its own repository), so nothing is staged for it and no local folder is required; a `.` (or local) member must have its folder beside the manifest — discovery locates it and it is staged. This is what lets an `owner/repo`-only manifest publish with just `collection.json` and `.gitignore`, no local copies.
+3. Ask visibility only — the manifest named everything else. The version is the manifest's own (`v<version>`), not `0.1.0`.
+
+**Shared publish tail** (`publishCollection`), identical for both:
+7. `git init`, then stage only `collection.json`, `.gitignore`, and the member folders to stage. Never `git add .`.
 8. Publish gate: unstage credential files (`.env`, `.env.*`, `.netrc`, `.npmrc`, …) so they stay on disk but are never pushed; scan the contents of every tracked file; warn when the repository's existing history already contains a credential file; refuse when the repository already has staged changes, because the commit takes the whole index.
-9. Commit, tag `v0.1.0`.
+9. Commit, tag `v<version>` (`v0.1.0` for discovery, the manifest's version for a manifest-driven publish).
 10. `gh repo create <name> --<visibility> --source . --push --remote <name>`.
 11. Print the install command: `kitcrate add github:<user>/<name>`.
 

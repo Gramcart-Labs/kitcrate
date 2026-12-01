@@ -170,28 +170,45 @@ npx kitcrate validate --json
 
 ## `kitcrate create [path]`
 
-Publish a **new** collection: discover the skills in a directory, prompt for the collection's
-details, write `collection.json` and a `.gitignore`, commit, tag `v0.1.0`, and create the GitHub
-repository.
+Publish a **new** collection, one of two ways — it picks which from the argument:
 
 ```sh
-npx kitcrate create
-npx kitcrate create path/to/skills --yes
+npx kitcrate create                        # discover skills in the current directory
+npx kitcrate create path/to/skills         # discover skills there
+npx kitcrate create path/to/collection.json   # publish straight from an existing manifest
 ```
 
 | Argument | Meaning |
 |---|---|
-| `[path]` | Directory holding to publish. Defaults to the current directory. |
+| `[path]` | A directory to discover skills in, **or** a `collection.json` to publish from. A directory holding a `collection.json` is treated as a manifest. Defaults to the current directory. |
+
+### Discover mode
 
 - Discovers skills with the `skills` CLI's own discovery, so nested `.agents/skills/<name>/SKILL.md`
   folders are found.
 - Prompts for name (normalized to the convention), description, and visibility — private by default,
   public needs a second explicit confirmation.
-- Then a skill picker: **space toggles, enter finalises, nothing pre-ticked**. `--yes` or `--json`
+- Then a skill picker: **space toggles, enter finalises, nothing pre-ticked, and typing filters the
+  list** to the skills whose name contains the query (a ticked skill stays ticked even when the filter
+  hides it; `a`/`i` type into the filter rather than select-all/invert). `--yes` or `--json`
   takes every discovered skill.
 - Each member's own `owner/repo` is recorded in the manifest, read from the lockfile the `skills` CLI
   wrote when you installed it. A skill kitcrate cannot attribute records `.`, and the command says
   which ones and why.
+- Tags `v0.1.0`.
+
+### Manifest mode (point it at a `collection.json`)
+
+- Reads and schema-validates the manifest; an invalid one is a hard stop, never silently reinterpreted
+  as discovery.
+- Each member is a **reference** or a **local copy**:
+  - `source: "owner/repo"` — a reference: consumers install it from that repository. **Nothing is staged
+    for it**, and no local folder is needed, so an `owner/repo`-only manifest publishes with just
+    `collection.json` + `.gitignore`.
+  - `source: "."` (or a local path) — the skill lives here. Discovery locates its folder beside the
+    manifest and it is staged; a member whose folder is missing is a named error.
+- No picker — the manifest already chose. Visibility is still asked (private under `--yes`/`--json`).
+- Tags `v<manifest.version>`.
 - Writes a `.gitignore` that ignores `.env` and `.env.*` but keeps `!.env.example`.
 - Stages only `collection.json`, `.gitignore`, and the selected skill folders — never `git add .`.
   Refuses outright if the repository already had staged changes, since the commit takes the whole

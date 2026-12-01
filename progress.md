@@ -319,3 +319,34 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
     built CLI was not on disk when they ran, and the entry-point test failed. It only ever passed
     locally because a previous build left `dist/` in place. Both build before the suite now, and
     CI is green on the new repo.
+- feat-024 (done): `kitcrate create` publishes straight from a `collection.json`.
+  - `createCommand` auto-detects its input: a `*.json` path or a directory holding `collection.json`
+    is the manifest flow; anything else is discovery. Both share one publish tail (`publishCollection`)
+    and one visibility prompt (`collectVisibility`).
+  - Manifest flow: schema-validates the manifest (a hard stop, never reinterpreted as discovery);
+    splits members with `githubOwnerRepo` — an `owner/repo` member is a reference (nothing staged, no
+    local folder needed, so an owner/repo-only manifest ships with just `collection.json` +
+    `.gitignore`); a `.`/local member's folder is located by discovery and staged, or a named error.
+    Version is the manifest's own (`v<version>`), visibility still asked (private non-interactively).
+  - Discovery flow is unchanged (still `v0.1.0`, name/description prompts, the searchable picker).
+  - `test/create-from-manifest.test.ts` (9 tests) + the unchanged `create.test.ts` (18).
+  - Verified on the built CLI against a local bare repo + `gh` stub: owner/repo-only commits
+    `[.gitignore, collection.json]` at `v0.1.0`; a `.` member commits the folder at `v0.2.0` with the
+    `owner/repo` member absent.
+
+- feat-025 (done): the create/publish skill picker is searchable — typing filters the shown rows to
+  the skills whose name contains the query, `MultiSelectPrompt` keeps ticked values separate from the
+  shown rows so a selection survives filtering, and the submit line names ticked skills from the full
+  set. `a`/`i` type into the filter rather than select-all/invert. `filterOptions` is a pure,
+  unit-tested helper; the interactive behaviour is verified on a real pty.
+
+- feat-026 (done): `add` and `install` read only the scope they operate on instead of both scopes
+  (`listInstalledSkills` defaults to all, and its global half is the expensive one). Measured: the add
+  read path dropped ~4.3 s → ~0.8 s; the whole-file 5 s-timeout count 4 → 0. `vitest testTimeout`
+  raised to 30 s because the suites install real skills into the global scope (seconds of genuine
+  work on the write side).
+
+- Repo cleanup: a stray `kitcrate add` run in the repository root had created a consumer project
+  inside the source tree (`.agents/`, `skills-lock.json`, `kitcrate-lock.json`). Removed and
+  gitignored. `feature_list.json` had feat-024/025/026 duplicated (29 entries, 26 unique); deduped
+  to an ordered `feat-001…feat-026`.

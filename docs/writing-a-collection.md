@@ -3,6 +3,17 @@
 A collection is a git repository with a `collection.json` at its root. This guide starts from a
 folder of skills and ends with something other people can `kitcrate add`.
 
+## Two ways to publish
+
+- **Discover and pick** — `npx kitcrate create path/to/skills` scans a directory, prompts, and writes
+  `collection.json` for you. Best when you start from a folder of skills.
+- **Publish from a manifest you already wrote** — point create at the file: `npx kitcrate create
+  path/to/collection.json`. It validates the manifest and publishes it as written; the manifest
+  already chose the members, so there is no discovery and no picker. Best when you composed
+  `collection.json` by hand (or assembled it across several repositories).
+
+Both run the same publish gate; see [Commands](commands.md#kitcrate-create-path) for the detail.
+
 ## The two ways a member gets its skills
 
 Every entry in `skills` names **where that skill comes from**, and this is the decision that shapes the

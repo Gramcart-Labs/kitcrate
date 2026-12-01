@@ -289,3 +289,23 @@ Worth knowing going forward:
   **Notion page** still names `matthew-eth724/kitcrate`, and the **design bundle** at
   `/tmp/design-collection` (`pack.json` ready, `collection.json` valid) is not pushed anywhere.
 - No new npm version was cut for the validate fix + repoint; say the word for `0.1.3`.
+## feat-024/025/026 — create-from-manifest, picker search, faster reads (all done)
+
+Three features landed on `main` and pushed:
+
+- **feat-024 `create` from a `collection.json`** (`4910829`): `createCommand` auto-detects its input —
+  a `*.json` path or a directory holding `collection.json` runs the manifest flow, anything else is
+  discovery. Both share one publish tail (`publishCollection`) and one visibility prompt. Manifest
+  flow splits members with `githubOwnerRepo`: an `owner/repo` member is a reference (nothing staged),
+  a `.`/local member's folder is discovered and staged. Version is the manifest's own. This is what
+  lets an owner/repo-only manifest publish with just `collection.json` + `.gitignore`, no local
+  copies — the design bundle case.
+- **feat-025 picker search** (`f222f01`): typing filters the picker; ticked values are kept separately
+  from shown rows, so a selection survives filtering. `filterOptions` is a pure helper; the interactive
+  behaviour was verified on a real pty.
+- **feat-026 faster reads** (`9766f48`): `add`/`install` read only the scope they operate on. Measured
+  ~4.3 s → ~0.8 s; timeouts 4 → 0. `vitest testTimeout` 30 s for real global installs.
+
+Full gate green at each commit; harness 100/100. The two stopped delegate/worker worktrees left behind
+(create-from-manifest) should be removed — the deliverable was salvaged from the a48776 delegate's
+uncommitted `create.ts` + test, reviewed, verified, and committed.
