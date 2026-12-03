@@ -348,14 +348,10 @@ async function publishCollection(request: PublishRequest): Promise<number> {
     return 1;
   }
 
-  // The new repository's remote has to be a name `gh` can add. Decide it
-  // before the commit so a refusal leaves nothing behind.
-  const remoteChoice = chooseRemoteName(await listRemotes(sourceDir));
-  if (!remoteChoice.ok) {
-    console.error(remoteChoice.reason);
-    return 1;
-  }
-  const remote = remoteChoice.name;
+  // The new repository's remote has to be a name `gh` can add. A free preferred
+  // name wins; otherwise a generated one, so a repository that already has
+  // `origin` and `github` still publishes (its own remotes are never touched).
+  const remote = chooseRemoteName(await listRemotes(sourceDir));
 
   // The commit takes the whole index, so anything the author had already
   // staged would be published too. Refuse rather than publish their files.

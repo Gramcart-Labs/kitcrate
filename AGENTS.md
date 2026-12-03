@@ -247,7 +247,7 @@ is raised and nothing is pushed.
 
 ### Publishing into a repository that already has remotes
 
-`gh repo create` defaults the new repository's remote name to `origin` and refuses when that name is taken. kitcrate chooses a free name itself, in `src/core/remote.ts`: `origin` when it is free, otherwise `github`. The author's own remotes are never renamed or removed. When neither name is free, the publish stops before the commit, with a message saying which names are taken.
+`gh repo create` defaults the new repository's remote name to `origin` and refuses when that name is taken. kitcrate chooses a free name itself, in `src/core/remote.ts`: `origin` when it is free, otherwise `github`, and when both are taken a generated `kitcrate`, `kitcrate-2`, `kitcrate-3`, … — the first one not in use. `gh` accepts any unused name, so a repository whose author already has `origin` and `github` still publishes; the chooser is total and never refuses. The author's own remotes are never renamed or removed — only a new name is added beside them, and a generated one skips over any the author already has (`kitcrate-2` taken → `kitcrate-3`).
 
 The remote name is reported in the JSON output and, when it is not `origin`, in the human output too, so the author knows the new repository is not on `origin`.
 

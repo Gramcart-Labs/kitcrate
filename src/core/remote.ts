@@ -1,28 +1,36 @@
 /**
- * Remote names kitcrate publishes under, in order of preference. `origin` is
- * what `gh repo create` would pick on its own, but `gh` refuses to add it when
- * the repository already has one, so the next free name is used instead.
+ * The names kitcrate prefers for a new repository's remote, in order. `origin`
+ * is what `gh repo create` would pick on its own, but `gh` refuses to add it
+ * when the repository already has one, so the next free preference is used.
+ *
+ * These are only the *preferred* names: when all of them are taken the chooser
+ * keeps going with a numbered series, because `gh` accepts any unused name and
+ * a repository that already has `origin` and `github` still needs somewhere to
+ * publish.
  */
 export const REMOTE_NAME_PREFERENCES = ['origin', 'github'] as const;
 
-/** Result of choosing a remote name for the new repository. */
-export type RemoteName =
-  { readonly ok: true; readonly name: string } | { readonly ok: false; readonly reason: string };
+/** The stem for a generated remote name once the preferences are taken. */
+const FALLBACK_STEM = 'kitcrate';
 
 /**
  * Pick the name for the new repository's remote from the names already taken.
- * Only a free name works, because `gh` cannot add a remote that exists.
+ * A free preference wins; otherwise the first free `kitcrate`, `kitcrate-2`,
+ * `kitcrate-3`, … is used. The author's own remotes are never renamed or
+ * removed, so the only requirement is that the chosen name is not in use.
+ *
+ * Total: there is always a next number, so this never refuses.
  */
-export function chooseRemoteName(taken: readonly string[]): RemoteName {
+export function chooseRemoteName(taken: readonly string[]): string {
   const takenNames = new Set(taken);
-  const free = REMOTE_NAME_PREFERENCES.find((name) => !takenNames.has(name));
-  if (free !== undefined) return { ok: true, name: free };
 
-  return {
-    ok: false,
-    reason:
-      `This repository already has remotes named ${REMOTE_NAME_PREFERENCES.map((name) => `"${name}"`).join(' and ')}, ` +
-      'so there is no name left for the new repository. kitcrate never renames or removes ' +
-      'your remotes. Remove one with `git remote remove <name>`, then run kitcrate create again.',
-  };
+  const preferred = REMOTE_NAME_PREFERENCES.find((name) => !takenNames.has(name));
+  if (preferred !== undefined) return preferred;
+
+  // `kitcrate`, then `kitcrate-2` upwards, skipping any the author already has.
+  let candidate = FALLBACK_STEM;
+  for (let number = 2; takenNames.has(candidate); number += 1) {
+    candidate = `${FALLBACK_STEM}-${number}`;
+  }
+  return candidate;
 }

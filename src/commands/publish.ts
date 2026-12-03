@@ -716,11 +716,7 @@ async function createRepository(
   nonInteractive: boolean,
   json: boolean
 ): Promise<Pushed> {
-  const remoteChoice = chooseRemoteName(await listRemotes(repoRoot));
-  if (!remoteChoice.ok) {
-    console.error(remoteChoice.reason);
-    return { ok: false };
-  }
+  const remote = chooseRemoteName(await listRemotes(repoRoot));
 
   const visibility = await chooseVisibility(name, nonInteractive);
   if (visibility === null) {
@@ -733,7 +729,7 @@ async function createRepository(
     name,
     owner: null,
     visibility,
-    remote: remoteChoice.name,
+    remote: remote,
   });
   if (!created.ok) {
     console.error(created.reason);
@@ -746,18 +742,18 @@ async function createRepository(
   // `gh repo create --push` pushes the branch; the release tag may or may not
   // travel with it, so send it as well. That the repository exists is what a
   // failure here would not change, so it is reported rather than failing.
-  const pushedTag = await git(['push', remoteChoice.name, '--tags'], repoRoot);
+  const pushedTag = await git(['push', remote, '--tags'], repoRoot);
   if (pushedTag.code !== 0) {
     const detail = pushedTag.stderr.trim() || pushedTag.stdout.trim();
     console.error(
       `The repository was created but the release tag was not pushed: ${detail}\n` +
-        `Push it with \`git push ${remoteChoice.name} --tags\` from a clone.`
+        `Push it with \`git push ${remote} --tags\` from a clone.`
     );
   }
 
   return {
     ok: true,
-    destination: { kind: 'new-repository', repo: created.repository, remote: remoteChoice.name },
+    destination: { kind: 'new-repository', repo: created.repository, remote: remote },
   };
 }
 

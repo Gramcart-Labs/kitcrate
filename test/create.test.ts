@@ -425,6 +425,36 @@ describe('createCommand', () => {
     expect((JSON.parse(stdout) as { remote: string }).remote).toBe('github');
   });
 
+  it('publishes when the repository already has both origin and github, with a generated name', async () => {
+    // `gh` accepts any unused remote name, so a repository whose author already
+    // has origin and github must still publish rather than be told there is
+    // "no name left". The author's two remotes are never touched.
+    await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
+    await git(['init'], root);
+    await git(['remote', 'add', 'origin', 'https://github.com/fixture/existing.git'], root);
+    await git(['remote', 'add', 'github', 'https://github.com/fixture/second.git'], root);
+
+    const { code, stdout } = await runCreate(root);
+
+    expect(code).toBe(0);
+    // Neither preference was free, so a generated name was invented.
+    expect(await requestedRemote()).toBe('kitcrate');
+    expect((JSON.parse(stdout) as { remote: string }).remote).toBe('kitcrate');
+    // Both of the author's own remotes are left exactly as they were.
+    const remotes = await git(['remote'], root);
+    expect(remotes.stdout.split('\n').filter(Boolean).sort()).toEqual([
+      'github',
+      'kitcrate',
+      'origin',
+    ]);
+    expect((await git(['remote', 'get-url', 'origin'], root)).stdout.trim()).toBe(
+      'https://github.com/fixture/existing.git'
+    );
+    expect((await git(['remote', 'get-url', 'github'], root)).stdout.trim()).toBe(
+      'https://github.com/fixture/second.git'
+    );
+  });
+
   it('publishes under the organization --org names', async () => {
     await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
 

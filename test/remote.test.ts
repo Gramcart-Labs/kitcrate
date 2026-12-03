@@ -1,41 +1,43 @@
 import { describe, it, expect } from 'vitest';
 import { chooseRemoteName } from '../src/core/remote.js';
 
-/** Assert a name is chosen and return it. */
-function chosen(taken: readonly string[]): string {
-  const result = chooseRemoteName(taken);
-  if (!result.ok) throw new Error(`expected a free remote name, got: ${result.reason}`);
-  return result.name;
-}
-
-/** Assert no name is free and return the reason. */
-function refused(taken: readonly string[]): string {
-  const result = chooseRemoteName(taken);
-  if (result.ok) throw new Error(`expected a refusal, got "${result.name}"`);
-  return result.reason;
-}
-
 describe('chooseRemoteName', () => {
   it('prefers origin when the repository has no remote', () => {
-    expect(chosen([])).toBe('origin');
+    expect(chooseRemoteName([])).toBe('origin');
   });
 
   it('prefers origin when other remotes are taken', () => {
-    expect(chosen(['upstream'])).toBe('origin');
+    expect(chooseRemoteName(['upstream'])).toBe('origin');
   });
 
   it('falls back to github when origin is taken', () => {
-    expect(chosen(['origin'])).toBe('github');
+    expect(chooseRemoteName(['origin'])).toBe('github');
   });
 
   it('falls back to github when origin is taken alongside other remotes', () => {
-    expect(chosen(['origin', 'upstream'])).toBe('github');
+    expect(chooseRemoteName(['origin', 'upstream'])).toBe('github');
   });
 
-  it('refuses when neither origin nor github is free', () => {
-    const reason = refused(['origin', 'github']);
-    expect(reason).toContain('"origin"');
-    expect(reason).toContain('"github"');
-    expect(reason).toContain('git remote remove');
+  it('generates a free name when both preferences are taken', () => {
+    // `gh` accepts any unused name, so a repository that already has `origin`
+    // and `github` can still publish; it must not be refused.
+    expect(chooseRemoteName(['origin', 'github'])).toBe('kitcrate');
+  });
+
+  it('keeps generating a free name when the first generated one is taken too', () => {
+    expect(chooseRemoteName(['origin', 'github', 'kitcrate'])).toBe('kitcrate-2');
+    expect(chooseRemoteName(['origin', 'github', 'kitcrate', 'kitcrate-2'])).toBe('kitcrate-3');
+  });
+
+  it('skips over an author remote that happens to sit in the numbered series', () => {
+    expect(chooseRemoteName(['origin', 'github', 'kitcrate-2'])).toBe('kitcrate');
+    expect(chooseRemoteName(['origin', 'github', 'kitcrate', 'kitcrate-2', 'kitcrate-3'])).toBe(
+      'kitcrate-4'
+    );
+  });
+
+  it('never returns a name that is already taken', () => {
+    const taken = ['origin', 'github', 'kitcrate', 'kitcrate-2', 'kitcrate-3', 'upstream'];
+    expect(taken).not.toContain(chooseRemoteName(taken));
   });
 });
