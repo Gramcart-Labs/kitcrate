@@ -2,7 +2,13 @@ import { mkdtemp, rm, stat, writeFile, readFile } from 'fs/promises';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createTokenStore, credentialsFile, fileTokenStore } from '../src/core/token-store.js';
+import {
+  createTokenStore,
+  credentialsFile,
+  fileTokenStore,
+  resilientTokenStore,
+  type TokenStore,
+} from '../src/core/token-store.js';
 
 describe('the token store', () => {
   let configDir: string;
@@ -42,6 +48,49 @@ describe('the token store', () => {
 
     expect((await stat(path)).mode & 0o777).toBe(0o600);
     expect(await readFile(path, 'utf8')).toContain('new');
+  });
+
+  it('falls back to the file when the keychain refuses the write', async () => {
+    // What a locked keyring or a dismissed unlock prompt looks like.
+    const lockedKeychain: TokenStore = {
+      read: async () => {
+        throw new Error('Secret Service: unlock prompt was dismissed');
+      },
+      write: async () => {
+        throw new Error('Secret Service: unlock prompt was dismissed');
+      },
+      remove: async () => {
+        throw new Error('Secret Service: unlock prompt was dismissed');
+      },
+    };
+    const store = resilientTokenStore(lockedKeychain, fileTokenStore(configDir));
+
+    expect(await store.write('kept-anyway')).toBe('file');
+    expect(await store.read()).toBe('kept-anyway');
+    expect(await store.remove()).toBe(true);
+    expect(await store.read()).toBeNull();
+  });
+
+  it('keeps the token in the keychain when it takes it', async () => {
+    let kept: string | null = null;
+    const keychain: TokenStore = {
+      read: async () => kept,
+      write: async (token) => {
+        kept = token;
+        return 'keychain';
+      },
+      remove: async () => {
+        const had = kept !== null;
+        kept = null;
+        return had;
+      },
+    };
+    const store = resilientTokenStore(keychain, fileTokenStore(configDir));
+
+    expect(await store.write('in-keychain')).toBe('keychain');
+    expect(await store.read()).toBe('in-keychain');
+    // The file was never touched.
+    expect(await fileTokenStore(configDir).read()).toBeNull();
   });
 
   it('reads a corrupt file as no token rather than throwing', async () => {

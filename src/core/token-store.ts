@@ -6,10 +6,14 @@ import { dirname, join } from 'path';
 const SERVICE = 'kitcrate';
 const ACCOUNT = 'github.com';
 
+/** Where a token was kept: the OS keychain, or the private file. */
+export type TokenLocation = 'keychain' | 'file';
+
 /** Where a stored GitHub token lives: the OS keychain, or a file when there is none. */
 export interface TokenStore {
   read(): Promise<string | null>;
-  write(token: string): Promise<void>;
+  /** Store the token, and say where it ended up. */
+  write(token: string): Promise<TokenLocation>;
   /** Remove the token. True when one was there. */
   remove(): Promise<boolean>;
 }
@@ -84,7 +88,10 @@ export function fileTokenStore(configDir = defaultConfigDir()): TokenStore {
   const path = credentialsFile(configDir);
   return {
     read: () => readPrivateFile(path),
-    write: (token) => writePrivateFile(path, token),
+    write: async (token) => {
+      await writePrivateFile(path, token);
+      return 'file';
+    },
     remove: async () => {
       const existed = (await readPrivateFile(path)) !== null;
       await rm(path, { force: true });
@@ -98,8 +105,47 @@ function keychainTokenStore(keyring: Keyring): TokenStore {
   const entry = (): KeyringEntry => new keyring.Entry(SERVICE, ACCOUNT);
   return {
     read: async () => entry().getPassword(),
-    write: async (token) => entry().setPassword(token),
+    write: async (token) => {
+      entry().setPassword(token);
+      return 'keychain';
+    },
     remove: async () => entry().deletePassword(),
+  };
+}
+
+/**
+ * A store that tries the keychain and falls back to the file whenever the
+ * keychain refuses: a locked keyring, a dismissed unlock prompt, a session with
+ * no secret service. Losing the token because the keychain was busy would be
+ * worse than keeping it in a file only the user can read.
+ */
+export function resilientTokenStore(primary: TokenStore, fallback: TokenStore): TokenStore {
+  return {
+    read: async () => {
+      try {
+        const token = await primary.read();
+        if (token !== null) return token;
+      } catch {
+        // The keychain is unusable right now; the file may still hold a token.
+      }
+      return fallback.read();
+    },
+    write: async (token) => {
+      try {
+        return await primary.write(token);
+      } catch {
+        return fallback.write(token);
+      }
+    },
+    remove: async () => {
+      let removed = false;
+      try {
+        removed = await primary.remove();
+      } catch {
+        // Fall through to the file, which may hold the token instead.
+      }
+      return (await fallback.remove()) || removed;
+    },
   };
 }
 
@@ -116,5 +162,7 @@ export async function createTokenStore(
   const configDir = options.configDir ?? process.env['KITCRATE_CONFIG_DIR'];
   if (configDir !== undefined) return fileTokenStore(configDir);
   const keyring = await loadKeyring();
-  return keyring === null ? fileTokenStore() : keychainTokenStore(keyring);
+  return keyring === null
+    ? fileTokenStore()
+    : resilientTokenStore(keychainTokenStore(keyring), fileTokenStore());
 }

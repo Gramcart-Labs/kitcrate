@@ -103,6 +103,12 @@ export async function runLogin(options: CommandOptions): Promise<boolean> {
     return false;
   }
 
+  if (result.storage === 'file') {
+    console.log(
+      'The keychain was not usable, so the token is in kitcrate’s private config file, ' +
+        'which only you can read.'
+    );
+  }
   console.log(
     result.login === null ? 'Logged in to GitHub.' : `Logged in to GitHub as ${result.login}.`
   );

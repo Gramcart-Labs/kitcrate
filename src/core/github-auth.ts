@@ -1,5 +1,5 @@
 import { configureGitHubAuth, currentGitHubLogin, hasGitHubToken } from '../git/index.js';
-import { createTokenStore, type TokenStore } from './token-store.js';
+import { createTokenStore, type TokenLocation, type TokenStore } from './token-store.js';
 import {
   pollForAccessToken,
   requestDeviceCode,
@@ -55,6 +55,8 @@ export interface LoginResult {
   readonly ok: boolean;
   /** The account now authenticated, when gh could name one. */
   readonly login: string | null;
+  /** Where the token was kept, when the login succeeded. */
+  readonly storage?: TokenLocation;
   /** Why it stopped, when it did. */
   readonly reason?: string;
 }
@@ -103,9 +105,17 @@ export async function loginWithDeviceFlow(
     return { ok: false, login: null, reason };
   }
 
-  await store.write(outcome.token);
+  let storage: TokenLocation;
+  try {
+    storage = await store.write(outcome.token);
+  } catch (error) {
+    // Neither the keychain nor the file would take it: say so plainly rather
+    // than let a platform error end the command that asked for the login.
+    const detail = error instanceof Error ? error.message : String(error);
+    return { ok: false, login: null, reason: `the token could not be stored: ${detail}` };
+  }
   configureGitHubAuth(outcome.token);
-  return { ok: true, login: await authenticatedLogin() };
+  return { ok: true, login: await authenticatedLogin(), storage };
 }
 
 /** Remove kitcrate's stored token. True when one was there. */

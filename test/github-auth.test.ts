@@ -6,7 +6,7 @@ import { ensureGitHubLogin, loginCommand } from '../src/commands/login.js';
 import { logoutCommand } from '../src/commands/logout.js';
 import { whoamiCommand } from '../src/commands/whoami.js';
 import { loginWithDeviceFlow, resolveGitHubToken } from '../src/core/github-auth.js';
-import { fileTokenStore } from '../src/core/token-store.js';
+import { fileTokenStore, type TokenStore } from '../src/core/token-store.js';
 import { configureGitHubAuth } from '../src/git/index.js';
 import * as terminal from '../src/core/terminal.js';
 import type { CommandOptions } from '../src/core/options.js';
@@ -212,9 +212,43 @@ describe('the GitHub auth commands', () => {
 
       expect(result.ok).toBe(true);
       expect(result.login).toBe('stub-user');
+      expect(result.storage).toBe('file');
       expect(codes).toEqual(['ABCD-1234']);
       expect(await fileTokenStore(configDir).read()).toBe('issued-token');
     });
+  });
+
+  it('reports a store that refuses the token instead of throwing', async () => {
+    const refusing: TokenStore = {
+      read: async () => null,
+      write: async () => {
+        throw new Error('disk is full');
+      },
+      remove: async () => false,
+    };
+    const answers: unknown[] = [
+      {
+        device_code: 'device-123',
+        user_code: 'ABCD-1234',
+        verification_uri: 'https://github.com/login/device',
+        expires_in: 900,
+        interval: 0.01,
+      },
+      { access_token: 'issued-token' },
+    ];
+    const fetchFn = async (): Promise<{
+      ok: boolean;
+      status: number;
+      json(): Promise<unknown>;
+    }> => ({ ok: true, status: 200, json: async () => answers.shift() });
+
+    const result = await loginWithDeviceFlow(
+      { onCode: () => {} },
+      { oauth: { fetchFn }, store: refusing }
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain('disk is full');
   });
 
   describe('logout', () => {
