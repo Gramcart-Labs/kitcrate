@@ -8,8 +8,6 @@ const ACCOUNT = 'github.com';
 
 /** Where a stored GitHub token lives: the OS keychain, or a file when there is none. */
 export interface TokenStore {
-  /** A short description of the storage, for the message after a login. */
-  readonly location: string;
   read(): Promise<string | null>;
   write(token: string): Promise<void>;
   /** Remove the token. True when one was there. */
@@ -85,7 +83,6 @@ async function readPrivateFile(path: string): Promise<string | null> {
 export function fileTokenStore(configDir = defaultConfigDir()): TokenStore {
   const path = credentialsFile(configDir);
   return {
-    location: `file ${path} (mode 0600)`,
     read: () => readPrivateFile(path),
     write: (token) => writePrivateFile(path, token),
     remove: async () => {
@@ -100,7 +97,6 @@ export function fileTokenStore(configDir = defaultConfigDir()): TokenStore {
 function keychainTokenStore(keyring: Keyring): TokenStore {
   const entry = (): KeyringEntry => new keyring.Entry(SERVICE, ACCOUNT);
   return {
-    location: 'the system keychain',
     read: async () => entry().getPassword(),
     write: async (token) => entry().setPassword(token),
     remove: async () => entry().deletePassword(),

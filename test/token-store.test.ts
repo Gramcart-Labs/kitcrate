@@ -53,8 +53,8 @@ describe('the token store', () => {
   it('uses the file when an explicit directory is given, and never the keychain', async () => {
     const store = await createTokenStore({ configDir });
 
-    expect(store.location).toContain('mode 0600');
     await store.write('a-token');
     expect(await store.read()).toBe('a-token');
+    expect((await stat(credentialsFile(configDir))).mode & 0o777).toBe(0o600);
   });
 });

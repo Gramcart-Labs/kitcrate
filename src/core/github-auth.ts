@@ -55,8 +55,6 @@ export interface LoginResult {
   readonly ok: boolean;
   /** The account now authenticated, when gh could name one. */
   readonly login: string | null;
-  /** Where the token was stored, for the message. */
-  readonly storage?: string;
   /** Why it stopped, when it did. */
   readonly reason?: string;
 }
@@ -107,7 +105,7 @@ export async function loginWithDeviceFlow(
 
   await store.write(outcome.token);
   configureGitHubAuth(outcome.token);
-  return { ok: true, login: await authenticatedLogin(), storage: store.location };
+  return { ok: true, login: await authenticatedLogin() };
 }
 
 /** Remove kitcrate's stored token. True when one was there. */

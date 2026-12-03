@@ -468,3 +468,12 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   built CLI in a pty: with an empty `GH_CONFIG_DIR` and no stored token, `kitcrate login` requested
   a real device code and printed `Open https://github.com/login/device and enter the code:
   28FD-EA4A`, then waited for the browser (Ctrl-C ended it; approving it needs a human).
+
+- The login prompt now follows gh's own flow: it prints the URL, then the code
+  on its own line, copies the code to the clipboard (wl-copy, xclip, xsel, or
+  pbcopy/clip by platform, with an honest message when none exists), and waits
+  for Enter before opening the page. The "(token in the system keychain)" suffix
+  is gone from the success line, and the token store no longer reports where it
+  is. Verified in a pty with stub `xclip` and `xdg-open` on PATH: the code
+  landed in the clipboard, Enter opened https://github.com/login/device, and a
+  run without any clipboard program printed the fallback message.

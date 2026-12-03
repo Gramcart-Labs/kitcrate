@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { createInterface } from 'readline';
 import { confirm, isCancel } from '@clack/prompts';
 import {
   authenticatedLogin,
@@ -76,8 +77,23 @@ export async function runLogin(options: CommandOptions): Promise<boolean> {
   }
 
   const result = await loginWithDeviceFlow({
-    onCode: (code) => {
-      console.log(`Open ${code.verificationUri} and enter the code: ${code.userCode}`);
+    onCode: async (code) => {
+      console.log('');
+      console.log('Open this page in your browser:');
+      console.log('');
+      console.log(`  ${code.verificationUri}`);
+      console.log('');
+      console.log('and enter this code:');
+      console.log('');
+      console.log(`  ${code.userCode}`);
+      console.log('');
+      console.log(
+        (await copyToClipboard(code.userCode))
+          ? 'The code is on your clipboard.'
+          : 'The code could not be copied to your clipboard, so copy it from above.'
+      );
+      console.log(`Press Enter to open ${code.verificationUri} in your browser.`);
+      await waitForEnter();
       openBrowser(code.verificationUri);
     },
   });
@@ -88,11 +104,48 @@ export async function runLogin(options: CommandOptions): Promise<boolean> {
   }
 
   console.log(
-    result.login === null
-      ? `Logged in to GitHub (token in ${result.storage ?? 'storage'}).`
-      : `Logged in to GitHub as ${result.login} (token in ${result.storage ?? 'storage'}).`
+    result.login === null ? 'Logged in to GitHub.' : `Logged in to GitHub as ${result.login}.`
   );
   return true;
+}
+
+/** Wait for the Enter key, so the page opens only when the user is ready for it. */
+async function waitForEnter(): Promise<void> {
+  const lines = createInterface({ input: process.stdin, output: process.stdout });
+  await new Promise<void>((resolve) => lines.once('line', () => resolve()));
+  lines.close();
+}
+
+/**
+ * Put the code on the clipboard, best effort: whichever clipboard program the
+ * platform has, or none. A machine without one gets the code on screen only.
+ */
+async function copyToClipboard(text: string): Promise<boolean> {
+  const candidates: ReadonlyArray<readonly [string, readonly string[]]> =
+    process.platform === 'darwin'
+      ? [['pbcopy', []]]
+      : process.platform === 'win32'
+        ? [['clip', []]]
+        : [
+            ['wl-copy', []],
+            ['xclip', ['-selection', 'clipboard']],
+            ['xsel', ['--clipboard', '--input']],
+          ];
+
+  for (const [command, args] of candidates) {
+    if (await writeToProgram(command, args, text)) return true;
+  }
+  return false;
+}
+
+/** Feed text to a program's stdin. False when it cannot start or exits nonzero. */
+function writeToProgram(command: string, args: readonly string[], text: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const child = spawn(command, args as string[], { stdio: ['pipe', 'ignore', 'ignore'] });
+    child.on('error', () => resolve(false));
+    child.on('close', (code) => resolve(code === 0));
+    child.stdin.end(text);
+  });
 }
 
 /** Open a URL in the browser, best effort: a machine with none still gets the URL. */

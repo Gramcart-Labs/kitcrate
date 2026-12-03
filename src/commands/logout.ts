@@ -65,14 +65,14 @@ export async function logoutCommand(
 
   const removed = await logoutStoredLogin(store);
   if (!removed) {
-    console.error(`No token was found in ${store.location}.`);
+    console.error('No token was found to remove.');
     return 1;
   }
 
   if (options.json) {
     console.log(JSON.stringify({ loggedOut: true }, null, 2));
   } else {
-    console.log(`Logged out of GitHub (removed the token from ${store.location}).`);
+    console.log('Logged out of GitHub.');
     if (tokenFromEnvironment() !== undefined) {
       console.log('GH_TOKEN or GITHUB_TOKEN is still set, and gh keeps using it.');
     }
