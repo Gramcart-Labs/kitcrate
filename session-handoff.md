@@ -309,3 +309,30 @@ Three features landed on `main` and pushed:
 Full gate green at each commit; harness 100/100. The two stopped delegate/worker worktrees left behind
 (create-from-manifest) should be removed — the deliverable was salvaged from the a48776 delegate's
 uncommitted `create.ts` + test, reviewed, verified, and committed.
+
+## Post-0.1.3 work: org publishing, own login, keychain fallback (all merged)
+
+Everything merged since 0.1.3 is on `main` (`b5940ca`) and green (287 tests / 26 files).
+
+- **PR #3 — org publishing + collection topic** (`feat-027`, `feat-028`): `create --org <org-name>` and
+  the publish new-repo path create the repository under an organization. `src/core/repositories.ts`
+  owns the `gh repo create` call and tags new repositories `kitcrate-collection`; `create` and
+  `publish` share it.
+- **PR #5 — kitcrate's own GitHub login + a login gate** (`feat-029`): `login`/`logout`/`whoami` on
+  GitHub's OAuth device flow (`src/core/github-oauth.ts`, client id overridable with
+  `KITCRATE_GITHUB_CLIENT_ID`), token in the OS keychain or `~/.config/kitcrate/credentials.json`
+  (`src/core/token-store.ts`). The token reaches `gh` as `GH_TOKEN` and `git` through a credential
+  helper that reads it from the environment — never argv. `create`/`publish` gate on it.
+- **PR #7 — keychain fallback**: any keychain failure (locked, dismissed unlock prompt, no secret
+  service) falls back to the `0600` file instead of aborting the login with a native error.
+- Fixes on top: `chooseRemoteName` generates `kitcrate`, `kitcrate-2`, … instead of refusing when
+  `origin` and `github` are both taken (`6a7faea`); `whoami --json` carries an `error` when the
+  account cannot be read rather than reporting a clean `loggedIn: true` (`9df4a2a`).
+
+Two things worth knowing for the next session:
+- The fallback file is `credentials.json` holding `{"token": "..."}` — not a bare string, and not
+  named `token`. My own checks failed twice on that.
+- The device flow's browser-approval step has never been completed end-to-end by an agent; it needs
+  a human. Everything either side of it is tested.
+
+Not released: 0.1.4 would carry all of the above.
