@@ -25,32 +25,69 @@ async function writeManifest(dir: string, manifest: unknown): Promise<string> {
 }
 
 /**
- * A stand-in for `gh repo create <name> --<visibility> --source <dir>
- * --remote <name> --push`. It fails the way gh does when the requested remote
- * name is already taken, records the name it was asked for, adds the remote as
- * the local bare repository this suite created, and pushes the commit and the
- * tag to it — so the assertions read what the publish delivered rather than
- * what the working tree happens to hold.
+ * A stand-in for the `gh` calls `create` makes. `repo create` fails the way gh
+ * does when the requested remote name is already taken, records the slug and
+ * the flags it was asked for, adds the remote as the local bare repository
+ * this suite created, and pushes the commit and the tag to it — so the
+ * assertions read what the publish delivered rather than what the working tree
+ * happens to hold. `repo edit` records the topic it was asked to add, and
+ * `api user/orgs` answers with `$GH_STUB_ORGS`.
  */
 const GH_STUB = `#!/bin/sh
-source_dir=""
-remote="origin"
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --source) source_dir="$2"; shift 2 ;;
-    --remote|-r) remote="$2"; shift 2 ;;
-    --push|--public|--private) shift ;;
-    *) shift ;;
-  esac
-done
-printf '%s\\n' "$remote" > "$GH_STUB_LOG"
-if git -C "$source_dir" remote get-url "$remote" >/dev/null 2>&1; then
-  echo "X Unable to add remote \\"$remote\\"" >&2
-  exit 1
-fi
-git -C "$source_dir" remote add "$remote" "$KITCRATE_TEST_REMOTE" 2>/dev/null
-git -C "$source_dir" push --quiet "$remote" HEAD:refs/heads/main --tags >/dev/null 2>&1
-exit 0
+case "$1" in
+  api)
+    case "$2" in
+      user) echo "stub-user"; exit 0 ;;
+      user/orgs) printf '%s\\n' $GH_STUB_ORGS; exit 0 ;;
+    esac
+    exit 0 ;;
+  repo)
+    sub="$2"
+    printf 'repo %s' "$sub" >> "$GH_STUB_LOG"
+    shift 2
+    if [ "$sub" = "create" ]; then
+      slug="$1"; shift
+      printf ' %s' "$slug" >> "$GH_STUB_LOG"
+      source_dir=""
+      remote="origin"
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --source) source_dir="$2"; shift 2 ;;
+          --remote|-r) remote="$2"; shift 2 ;;
+          --push|--public|--private) printf ' %s' "$1" >> "$GH_STUB_LOG"; shift ;;
+          *) shift ;;
+        esac
+      done
+      printf ' remote=%s source=%s\\n' "$remote" "$source_dir" >> "$GH_STUB_LOG"
+      printf '%s\\n' "$remote" > "$GH_STUB_REMOTE"
+      if git -C "$source_dir" remote get-url "$remote" >/dev/null 2>&1; then
+        echo "X Unable to add remote \\"$remote\\"" >&2
+        exit 1
+      fi
+      git -C "$source_dir" remote add "$remote" "$KITCRATE_TEST_REMOTE" 2>/dev/null
+      git -C "$source_dir" push --quiet "$remote" HEAD:refs/heads/main --tags >/dev/null 2>&1
+      exit 0
+    fi
+    if [ "$sub" = "edit" ]; then
+      slug="$1"; shift
+      printf ' %s' "$slug" >> "$GH_STUB_LOG"
+      # gh takes [HOST/]OWNER/REPO here and nothing else.
+      case "$slug" in
+        */*) ;;
+        *) echo "X expected the [HOST/]OWNER/REPO format, got \"$slug\"" >&2; exit 1 ;;
+      esac
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --add-topic) printf ' --add-topic %s' "$2" >> "$GH_STUB_LOG"; shift 2 ;;
+          *) shift ;;
+        esac
+      done
+      printf '\\n' >> "$GH_STUB_LOG"
+      exit 0
+    fi
+    exit 1 ;;
+esac
+exit 1
 `;
 
 describe('createCommand from a collection.json', () => {
@@ -74,6 +111,8 @@ describe('createCommand from a collection.json', () => {
     originalPath = process.env['PATH'];
     process.env['PATH'] = `${binDir}:${originalPath ?? ''}`;
     process.env['GH_STUB_LOG'] = join(root, 'gh.log');
+    process.env['GH_STUB_REMOTE'] = join(root, 'gh-remote.log');
+    process.env['GH_STUB_ORGS'] = '';
     process.env['KITCRATE_TEST_REMOTE'] = remoteDir;
 
     originalEnv = {
@@ -82,6 +121,8 @@ describe('createCommand from a collection.json', () => {
       committer: process.env['GIT_COMMITTER_NAME'],
       committerEmail: process.env['GIT_COMMITTER_EMAIL'],
       stubLog: process.env['GH_STUB_LOG'],
+      stubRemote: process.env['GH_STUB_REMOTE'],
+      stubOrgs: process.env['GH_STUB_ORGS'],
       testRemote: process.env['KITCRATE_TEST_REMOTE'],
     };
     process.env['GIT_AUTHOR_NAME'] = 'kitcrate test';

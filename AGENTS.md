@@ -80,7 +80,7 @@ Keep the entry shape (`source`, `skill`, optional `ref`) aligned with skills.sh 
 | `kitcrate update [name]` | Re-resolve ref, diff manifests, add/remove/bump skills, rewrite lock |
 | `kitcrate remove <name>` | Remove a collection; delete only skills kitcrate installed itself (see ownership rules) |
 | `kitcrate list` | Show every installed skill with its path, its agents, its collection, and its own source |
-| `kitcrate create` | Publish flow (below) |
+| `kitcrate create` | Publish flow (below). `--org <login>` puts the new repository under that organization |
 | `kitcrate publish [name]` | Publish a change to a collection that already exists (below) |
 | `kitcrate validate [path]` | Check `collection.json` and referenced skills |
 
@@ -194,8 +194,12 @@ directory holding a `collection.json`, is the manifest-driven flow; anything els
 7. `git init`, then stage only `collection.json`, `.gitignore`, and the member folders to stage. Never `git add .`.
 8. Publish gate: unstage credential files (`.env`, `.env.*`, `.netrc`, `.npmrc`, …) so they stay on disk but are never pushed; scan the contents of every tracked file; warn when the repository's existing history already contains a credential file; refuse when the repository already has staged changes, because the commit takes the whole index.
 9. Commit, tag `v<version>` (`v0.1.0` for discovery, the manifest's version for a manifest-driven publish).
-10. `gh repo create <name> --<visibility> --source . --push --remote <name>`.
-11. Print the install command: `kitcrate add github:<user>/<name>`.
+10. `gh repo create <owner>/<name> --<visibility> --source . --push --remote <name>` through `createCollectionRepository` in `src/core/repositories.ts`, then `gh repo edit <owner>/<name> --add-topic kitcrate-collection`. The owner is an organization when `--org` or the prompt named one, and the authenticated user otherwise (`<name>` bare).
+11. Print the install command: `kitcrate add github:<owner>/<name>`.
+
+**Step 0, both modes:** which GitHub account owns the repository. `listUserOrganizations` asks `gh api user/orgs`; the prompt offers your own account first and each organization after it. `--org <login>` answers it, `--yes`, `--json`, and a non-TTY run publish under your own account, and the question is skipped when you belong to no organization. Only `create` reads `--org`: it is the only command that creates a repository, and the dispatcher refuses the flag on any other command rather than publishing somewhere the author did not name.
+
+New repository, wherever it is created: `src/core/repositories.ts` owns the `gh repo create` call and the `kitcrate-collection` topic, so `create` and `publish` cannot disagree. A topic `gh` refuses is reported and never fails the publish, because the repository exists by then.
 
 ### `kitcrate publish` flow
 
@@ -228,7 +232,8 @@ knows the change belongs in the repository that serves the skill.
 **Where it goes.** `gh api repos/{owner}/{repo} --jq .permissions.push` decides. When the user
 may push, the collection's own repository is updated and its remote is left alone. When they may
 not, the collection is published to a new repository under their own account, named after the
-collection, private unless they explicitly ask for public.
+collection, private unless they explicitly ask for public. A new repository is tagged with the
+`kitcrate-collection` topic, because it holds a `collection.json`.
 
 **A release is built on a branch.** A lockfile entry may name a tag, which is a release rather
 than a place to commit. The release is then built on the default branch, and the command says so.

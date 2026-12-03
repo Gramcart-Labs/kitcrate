@@ -164,8 +164,11 @@ Publish a brand-new collection. It discovers the skills in a directory, prompts 
 ```sh
 npx kitcrate create                          # interactive
 npx kitcrate create path/to/skills --yes     # take every skill, publish private
+npx kitcrate create --org acme               # publish under the acme organization
 ```
 
+- Asks first which account owns the repository: `gh api user/orgs` lists your organizations and your own account is always a choice. `--org acme` answers it without asking.
+- Every new repository gets the `kitcrate-collection` topic.
 - Discovers skills with the `skills` CLI's own discovery, so nested `.agents/skills/<name>/SKILL.md` folders are found.
 - Prompts for name, description, and visibility (private by default; public needs explicit confirmation), then a skill picker — **space toggles, enter finalises, nothing pre-ticked**.
 - Each member's own `owner/repo` is recorded in the manifest, read from the lock file the `skills` CLI wrote when you installed the skill. A skill kitcrate can't attribute records `.` and installs from the collection itself.
@@ -188,7 +191,7 @@ npx kitcrate publish web-security --yes    # add every new skill, publish privat
 - A picked skill is copied in and recorded as a `.` member, so consumers install it from the collection's repository.
 - **Only a `.` member is updated from the local copy.** A member whose source is another repository is installed from there, so a difference in its folder is reported rather than copied.
 - Rewrites `collection.json`, bumps the patch version, commits as `chore: collection <name> v<version>`, tags `v<version>`, and pushes.
-- `gh api repos/{owner}/{repo} --jq .permissions.push` decides where it goes: with push access, the collection's own repository is updated; without it, a new private repository is created under your own account.
+- `gh api repos/{owner}/{repo} --jq .permissions.push` decides where it goes: with push access, the collection's own repository is updated; without it, a new private repository is created under your own account and tagged with the `kitcrate-collection` topic.
 - Nothing to publish is not a release — no version is raised and nothing is pushed.
 
 ---
@@ -202,6 +205,7 @@ Every command accepts these global flags:
 | `--yes` | Non-interactive. On `add`: don't ask where to install. On `update`/`remove`/`publish`: go ahead. |
 | `--json` | Machine-readable output; also suppresses the spinner and colour. |
 | `--global` | `add` only: install into `~/.agents/skills` instead of the project. |
+| `--org <login>` | `create` only: publish the new repository under this GitHub organization instead of your own account. |
 | `--debug` | Include stack traces on errors. |
 | `--allow-secrets` | Accepted and ignored — secret findings never block a publish. |
 | `--help` / `-h` | Command-specific help. |

@@ -12,4 +12,9 @@ export interface CommandOptions {
    * so the flag is parsed once rather than per command.
    */
   readonly global: boolean;
+  /**
+   * The organization the new repository is published under. Only `create`
+   * publishes a new repository, so only `create` reads it.
+   */
+  readonly org?: string;
 }

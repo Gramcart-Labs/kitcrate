@@ -77,20 +77,51 @@ Options:
   --yes      Non-interactive use (skip confirmation prompts)
   --json     Machine-readable output
   --global   Install skills into ~/.agents/skills instead of the project (add only)
+  --org      Publish the new repository under this GitHub organization (create only)
   --debug    Include stack traces on errors
 
 Run \`kitcrate <command> --help\` for command-specific help.`);
 }
 
-/** Parse CLI flags from argv. */
-function parseFlags(argv: string[]): CommandOptions & { args: string[] } {
+/**
+ * Parse CLI flags from argv.
+ *
+ * `--org` takes the organization's login as its value, so the argument is
+ * consumed here. A value that names no organization is a typo rather than a
+ * destination, and is reported instead of being read as one.
+ */
+function parseFlags(argv: string[]): CommandOptions & {
+  args: string[];
+  org?: string;
+  flagError?: string;
+} {
   const args: string[] = [];
   let yes = false;
   let json = false;
   let debug = false;
   let global = false;
-  for (const arg of argv) {
-    if (arg === '--yes') yes = true;
+  let org: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    const value = argv[i + 1];
+    // `--org=acme` is how the flag is spelled when the shell would otherwise
+    // swallow the value, and `--org acme` is how it is spelled by hand.
+    const inlineValue = arg?.startsWith('--org=') ? arg.slice('--org='.length) : undefined;
+    if (arg === '--org' || inlineValue !== undefined) {
+      const named = inlineValue ?? value;
+      if (named === undefined || named === '' || named.startsWith('-')) {
+        return {
+          yes,
+          json,
+          debug,
+          global,
+          args,
+          flagError: '--org needs the organization to publish under, as in --org acme.',
+        };
+      }
+      org = named;
+      if (inlineValue === undefined) i++;
+    } else if (arg === '--yes') yes = true;
     else if (arg === '--json') json = true;
     else if (arg === '--debug') debug = true;
     else if (arg === '--global') global = true;
@@ -100,12 +131,14 @@ function parseFlags(argv: string[]): CommandOptions & { args: string[] } {
     else if (arg === '--allow-secrets') continue;
     else args.push(arg);
   }
-  return { yes, json, debug, global, args };
+  return org === undefined
+    ? { yes, json, debug, global, args }
+    : { yes, json, debug, global, org, args };
 }
 
 /** Main entry point. */
 export async function main(argv: string[]): Promise<number> {
-  const { yes, json, debug, global, args } = parseFlags(argv);
+  const { yes, json, debug, global, args, org, flagError } = parseFlags(argv);
 
   if (args.length === 0 || args[0] === '--help' || args[0] === '-h') {
     printUsage();
@@ -127,6 +160,20 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
 
+  // A flag that names no organization, and a command that never creates a
+  // repository, are both destinations the user did not ask for.
+  if (flagError !== undefined) {
+    console.error(flagError);
+    return 1;
+  }
+  if (org !== undefined && name !== 'create') {
+    console.error(
+      `--org belongs to \`kitcrate create\`, which publishes a new repository. ` +
+        `\`kitcrate ${name}\` does not.`
+    );
+    return 1;
+  }
+
   // A command that shells out to a missing program would otherwise fail partway
   // through, after committing or after reaching for the network, with whatever
   // the missing program left behind. Ask first, and answer plainly.
@@ -138,7 +185,13 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   try {
-    return await command.handler(commandArgs, { yes, json, debug, global });
+    return await command.handler(commandArgs, {
+      yes,
+      json,
+      debug,
+      global,
+      ...(org !== undefined && { org }),
+    });
   } catch (error) {
     if (debug) {
       console.error(error);
