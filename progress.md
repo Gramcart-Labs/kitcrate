@@ -490,3 +490,6 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   the reason instead of throwing. The tests had been reading this machine's real
   keychain, where a login is stored, so `test/setup.ts` now points every suite at
   a scratch config directory: no test touches the real login.
+
+
+- Released on npm (0.1.4): the batch that 0.1.3 sat on. It carries create --org and the publish new-repo path publishing under an organization, repositories tagged kitcrate-collection, kitcrate login/logout/whoami on the GitHub device flow with a login gate, the keychain falling back to the private file when it refuses, a README for every published collection, a generated remote name instead of the no-name-left refusal, and whoami --json carrying an error when the account cannot be read. Verified live: npm install kitcrate@0.1.4 installs 0.1.4, login --help and create --org are present, and a real create --yes published README.md and collection.json with the install command at the top of the README. The .npmrc holding the token is gitignored and removed after the publish.
