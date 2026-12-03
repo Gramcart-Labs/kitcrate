@@ -454,3 +454,17 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   - The no-terminal login test passed `--yes`/`--json`, so the terminal guard was never
     exercised. It is driven by the terminal alone now, and the consent paths are tested through
     an injected confirmation instead of a real prompt.
+
+- feat-029, the login flow rebuilt as issue #4 asked. The first cut delegated to gh's login, because
+  the issue's client id (`6c30c21b...`) answers `Not Found` from GitHub's device-code endpoint. The
+  owner then supplied the App's real id, `Iv23liJCGsM2RjqQtoNq`, which works: the endpoint returns a
+  device code, a user code, and a 5-minute interval. So kitcrate now runs GitHub's device flow
+  itself (`src/core/github-oauth.ts`, zod-validated, with the pending/slow_down/expired/denied
+  handling the issue describes), stores the token in the OS keychain through `@napi-rs/keyring`
+  with a 0600 file fallback (`src/core/token-store.ts`), and hands it to gh as `GH_TOKEN` and to
+  git through a credential helper that reads it from the environment rather than argv. gh's own
+  login is still what answers when kitcrate holds no token. The AGENTS.md rule changed with it:
+  never log a token or put one on a command line, rather than never store one. Verified on the
+  built CLI in a pty: with an empty `GH_CONFIG_DIR` and no stored token, `kitcrate login` requested
+  a real device code and printed `Open https://github.com/login/device and enter the code:
+  28FD-EA4A`, then waited for the browser (Ctrl-C ended it; approving it needs a human).

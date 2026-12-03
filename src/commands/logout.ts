@@ -1,8 +1,9 @@
 import { isCancel } from '@clack/prompts';
+import { createTokenStore } from '../core/token-store.js';
 import {
   authenticatedLogin,
-  isGitHubAuthenticated,
-  logoutFromGh,
+  logoutStoredLogin,
+  resolveGitHubToken,
   tokenFromEnvironment,
 } from '../core/github-auth.js';
 import { isInteractive } from '../core/terminal.js';
@@ -12,8 +13,9 @@ import type { CommandOptions } from '../core/options.js';
 /** Usage text for `kitcrate logout`. */
 export const LOGOUT_USAGE = `Usage: kitcrate logout
 
-Sign out of GitHub on this machine. Removes the stored login; it does not
-revoke the token on GitHub (do that at https://github.com/settings/applications).
+Sign out of GitHub on this machine: remove the token kitcrate stored. It does
+not revoke the token on GitHub (do that at https://github.com/settings/applications),
+and it does not touch a login gh keeps for itself.
 
 Asks before it removes anything. --yes skips the question; --json only
 changes the output, so a run with no terminal and no --yes removes nothing.
@@ -29,13 +31,19 @@ export async function logoutCommand(
   options: CommandOptions,
   ask: AskConfirm = askConfirm
 ): Promise<number> {
-  const cwd = process.cwd();
-  const authenticated = await isGitHubAuthenticated(cwd);
-  const login = authenticated ? await authenticatedLogin(cwd) : null;
+  const store = await createTokenStore();
+  const token = await store.read();
+  await resolveGitHubToken(store);
 
-  if (!authenticated) {
+  if (token === null) {
+    // Nothing of kitcrate's to remove. Say so, and say what gh still has.
+    const ghLogin = await authenticatedLogin();
+    const detail =
+      ghLogin === null
+        ? ''
+        : ` gh has its own login (${ghLogin}); remove it with \`gh auth logout\`.`;
     if (options.json) console.log(JSON.stringify({ loggedOut: true, login: null }, null, 2));
-    else console.log('Not logged in to GitHub.');
+    else console.log(`No stored login to remove.${detail}`);
     return 0;
   }
 
@@ -44,10 +52,7 @@ export async function logoutCommand(
       console.error('Pass --yes to log out without a prompt.');
       return 1;
     }
-    const answer = await ask(
-      login === null ? 'Log out of GitHub?' : `Log out of GitHub as ${login}?`,
-      false
-    );
+    const answer = await ask('Log out of GitHub?', false);
     if (isCancel(answer)) {
       console.log('Cancelled.');
       return 130;
@@ -58,20 +63,19 @@ export async function logoutCommand(
     }
   }
 
-  const removed = await logoutFromGh(cwd);
+  const removed = await logoutStoredLogin(store);
   if (!removed) {
-    console.error(
-      tokenFromEnvironment()
-        ? 'GitHub logout failed: GH_TOKEN or GITHUB_TOKEN is set, and gh reads it instead of a stored login. Unset it.'
-        : 'GitHub logout failed. Try `gh auth logout --hostname github.com --user <account>`.'
-    );
+    console.error(`No token was found in ${store.location}.`);
     return 1;
   }
 
   if (options.json) {
-    console.log(JSON.stringify({ loggedOut: true, login }, null, 2));
+    console.log(JSON.stringify({ loggedOut: true }, null, 2));
   } else {
-    console.log(login === null ? 'Logged out of GitHub.' : `Logged out of GitHub as ${login}.`);
+    console.log(`Logged out of GitHub (removed the token from ${store.location}).`);
+    if (tokenFromEnvironment() !== undefined) {
+      console.log('GH_TOKEN or GITHUB_TOKEN is still set, and gh keeps using it.');
+    }
   }
   return 0;
 }

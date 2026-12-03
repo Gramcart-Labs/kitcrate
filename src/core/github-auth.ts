@@ -1,80 +1,126 @@
-import { currentGitHubLogin, gh, hasGitHubToken, runInteractive } from '../git/index.js';
+import { configureGitHubAuth, currentGitHubLogin, hasGitHubToken } from '../git/index.js';
+import { createTokenStore, type TokenStore } from './token-store.js';
+import {
+  pollForAccessToken,
+  requestDeviceCode,
+  type DeviceCode,
+  type OAuthOptions,
+} from './github-oauth.js';
 
 /** The GitHub host every command here authenticates against. */
 export const GITHUB_HOST = 'github.com';
 
-/** The page GitHub's device flow asks the user to open, with a code to enter there. */
-export const DEVICE_LOGIN_URL = 'https://github.com/login/device';
+/** Re-exported so a command shows the same page the flow was given. */
+export { VERIFICATION_URL as DEVICE_LOGIN_URL } from './github-oauth.js';
+
+/** The token from the environment, which gh prefers over any stored login. */
+export function tokenFromEnvironment(): string | undefined {
+  return process.env['GH_TOKEN'] ?? process.env['GITHUB_TOKEN'];
+}
 
 /**
- * Whether a GitHub token is configured at all, from gh's login, `GH_TOKEN`, or
- * a credential store.
- *
- * Asked locally, from the token's presence. `gh auth status` answers a different
- * question: it validates the token over the network, so an outage, a proxy, or
- * an offline laptop reads as "not logged in", and the login offered for it
- * could not work either.
+ * The token kitcrate's gh and git calls run with: the environment's, else the
+ * stored login. Also configures the process, so every later call carries it.
+ */
+export async function resolveGitHubToken(store?: TokenStore): Promise<string | undefined> {
+  const token =
+    tokenFromEnvironment() ?? (await (store ?? (await createTokenStore())).read()) ?? undefined;
+  configureGitHubAuth(token);
+  return token;
+}
+
+/**
+ * Whether GitHub is usable at all: kitcrate holds a token, or gh has a login
+ * of its own. The second is asked locally of `gh auth token`'s exit code.
  */
 export async function isGitHubAuthenticated(cwd?: string): Promise<boolean> {
+  if (tokenFromEnvironment() !== undefined) return true;
+  if ((await (await createTokenStore()).read()) !== null) return true;
   return hasGitHubToken(GITHUB_HOST, cwd);
 }
 
-/** The login of the authenticated account, or null when gh could not name one. */
+/** The login of the account the gh calls act as, or null when gh could not name one. */
 export async function authenticatedLogin(cwd?: string): Promise<string | null> {
   return currentGitHubLogin(cwd);
 }
 
+/** Whether a browser login can be shown and its progress read. */
+export function canPrompt(): boolean {
+  return process.stdin.isTTY === true && process.stdout.isTTY === true;
+}
+
 /** What a login attempt ended with. */
 export interface LoginResult {
-  /** Whether gh's login completed. */
+  /** Whether GitHub issued a token and kitcrate stored it. */
   readonly ok: boolean;
   /** The account now authenticated, when gh could name one. */
   readonly login: string | null;
-  /** Whether git was configured to use the login, so an https push has a credential. */
-  readonly gitCredentials: boolean;
+  /** Where the token was stored, for the message. */
+  readonly storage?: string;
+  /** Why it stopped, when it did. */
+  readonly reason?: string;
+}
+
+/** What the CLI does around the flow: show the code, and report the wait. */
+export interface LoginHooks {
+  /** The code was received: show the URL and the code to type. */
+  readonly onCode: (code: DeviceCode) => void;
+  /** About to wait this many seconds before polling again. */
+  readonly onWait?: (seconds: number) => void;
 }
 
 /**
- * Sign in through gh's browser flow, then let git use the same credentials.
+ * Sign in with GitHub's device flow and store the token.
  *
- * gh runs GitHub's device flow itself: it prints a one-time code, opens the
- * browser on the device page, and stores the token in the system credential
- * store. kitcrate never sees the token, which is why this is the login it
- * implements rather than one of its own.
+ * The flow is the one the issue describes: request a code, show the URL and
+ * the code, poll until the user finishes in the browser, then keep the token.
+ * The client id is public; there is no client secret anywhere in kitcrate.
  */
-export async function loginWithGh(cwd: string): Promise<LoginResult> {
-  const code = await runInteractive(
-    'gh',
-    ['auth', 'login', '--hostname', GITHUB_HOST, '--git-protocol', 'https', '--web'],
-    cwd
-  );
-  if (code !== 0) return { ok: false, login: null, gitCredentials: false };
+export async function loginWithDeviceFlow(
+  hooks: LoginHooks,
+  options: { readonly oauth?: OAuthOptions; readonly store?: TokenStore } = {}
+): Promise<LoginResult> {
+  const store = options.store ?? (await createTokenStore());
+  const oauth = options.oauth ?? {};
 
-  const setup = await gh(['auth', 'setup-git', '--hostname', GITHUB_HOST], cwd);
+  const code = await requestDeviceCode(oauth);
+  hooks.onCode(code);
 
-  // The login is done either way: reading the account name needs the network,
-  // and a flaky one must not turn a completed login into a failure.
-  return { ok: true, login: await authenticatedLogin(cwd), gitCredentials: setup.code === 0 };
+  const outcome = await pollForAccessToken({
+    ...oauth,
+    deviceCode: code.deviceCode,
+    interval: code.interval,
+    expiresIn: code.expiresIn,
+    ...(hooks.onWait !== undefined && { onWait: hooks.onWait }),
+  });
+  if (!outcome.ok) {
+    const reason =
+      outcome.reason === 'expired'
+        ? 'the code expired before it was entered'
+        : outcome.reason === 'denied'
+          ? 'the login was refused in the browser'
+          : outcome.reason === 'timeout'
+            ? 'no answer came before the code expired'
+            : `GitHub answered with an error: ${outcome.detail ?? 'unknown'}`;
+    return { ok: false, login: null, reason };
+  }
+
+  await store.write(outcome.token);
+  configureGitHubAuth(outcome.token);
+  return { ok: true, login: await authenticatedLogin(), storage: store.location };
 }
 
-/** Remove the stored login for this host. Does not revoke the token on GitHub. */
-export async function logoutFromGh(cwd: string): Promise<boolean> {
-  const login = await authenticatedLogin(cwd);
-  const args = ['auth', 'logout', '--hostname', GITHUB_HOST];
-  if (login !== null) args.push('--user', login);
-  const result = await gh(args, cwd);
-  return result.code === 0;
+/** Remove kitcrate's stored token. True when one was there. */
+export async function logoutStoredLogin(store?: TokenStore): Promise<boolean> {
+  const removed = await (store ?? (await createTokenStore())).remove();
+  configureGitHubAuth(tokenFromEnvironment());
+  return removed;
 }
 
 /** What to say when a command needs GitHub and nothing is signed in. */
 export function notLoggedInMessage(command: string): string {
   return (
-    `kitcrate ${command} needs GitHub access, and gh has no token.\n` +
+    `kitcrate ${command} needs GitHub access, and no login is stored.\n` +
     `Sign in with \`kitcrate login\`, or set GH_TOKEN to a token you already have.`
   );
-}
-
-/** Whether a token comes from the environment, which gh uses instead of a stored login. */
-export function tokenFromEnvironment(): boolean {
-  return process.env['GH_TOKEN'] !== undefined || process.env['GITHUB_TOKEN'] !== undefined;
 }

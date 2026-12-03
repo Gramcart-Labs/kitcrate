@@ -1,21 +1,22 @@
+import { spawn } from 'child_process';
 import { confirm, isCancel } from '@clack/prompts';
 import {
   authenticatedLogin,
-  DEVICE_LOGIN_URL,
+  canPrompt,
   isGitHubAuthenticated,
-  loginWithGh,
+  loginWithDeviceFlow,
   notLoggedInMessage,
-  tokenFromEnvironment,
+  resolveGitHubToken,
 } from '../core/github-auth.js';
-import { isInteractive } from '../core/terminal.js';
 import type { CommandOptions } from '../core/options.js';
 
 /** Usage text for `kitcrate login`. */
 export const LOGIN_USAGE = `Usage: kitcrate login
 
-Sign in to GitHub. The browser flow is gh's own: it prints a one-time code,
-opens ${DEVICE_LOGIN_URL}, and stores the token in your system credential
-store. kitcrate never holds the token.
+Sign in to GitHub with its device flow. kitcrate shows a URL and a one-time
+code, opens the URL in your browser when it can, then waits for you to approve
+it there. The token is stored in your system keychain, or in a private file
+when the machine has no keychain.
 
 Already signed in? Nothing happens, and the account is named.
 
@@ -33,6 +34,8 @@ export const askConfirm: AskConfirm = (message, initialValue) => confirm({ messa
 /** Handle the `kitcrate login` command. */
 export async function loginCommand(_argv: string[], options: CommandOptions): Promise<number> {
   const cwd = process.cwd();
+  await resolveGitHubToken();
+
   if (await isGitHubAuthenticated(cwd)) {
     const login = await authenticatedLogin(cwd);
     if (login !== null) {
@@ -40,28 +43,29 @@ export async function loginCommand(_argv: string[], options: CommandOptions): Pr
       else console.log(`Already logged in to GitHub as ${login}.`);
       return 0;
     }
-    // A token is configured but could not be used to name its account: it may
-    // have expired, or GitHub may be unreachable. That is not a success.
-    console.error(
-      'A GitHub token is configured, but GitHub could not be reached to confirm it.\n' +
-        'It may have expired: run `gh auth login` to sign in again, or check your connection.'
-    );
-    if (options.json) console.log(JSON.stringify({ loggedIn: false, login: null }, null, 2));
-    return 1;
+    // A token is configured but cannot name its account: it may have expired,
+    // or GitHub may be unreachable. Only a new login can fix an expired one.
+    if (!canPrompt() || options.yes || options.json) {
+      console.error(
+        'A GitHub token is configured, but GitHub could not be reached to confirm it.\n' +
+          'It may have expired: run `kitcrate login` from a terminal to sign in again.'
+      );
+      if (options.json) console.log(JSON.stringify({ loggedIn: false, login: null }, null, 2));
+      return 1;
+    }
   }
+
   return (await runLogin(options)) ? 0 : 1;
 }
 
 /**
- * Run the browser login and report it. Shared by `login` and the gate that
+ * Run the device flow and report it. Shared by `login` and the gate that
  * offers it to a command which needs GitHub, so the two cannot show a
  * different flow.
  */
 export async function runLogin(options: CommandOptions): Promise<boolean> {
-  const cwd = process.cwd();
-  // The flow prints a code and waits for the browser, and --json implies
-  // --yes, so neither flag can run it.
-  if (options.yes || options.json || !isInteractive()) {
+  // The flow shows a code and waits for the browser, and --json implies --yes.
+  if (options.yes || options.json || !canPrompt()) {
     console.error(
       'GitHub login is interactive: it prints a code and waits for the browser.\n' +
         'Run `kitcrate login` from a terminal without --yes or --json, or set GH_TOKEN ' +
@@ -71,35 +75,37 @@ export async function runLogin(options: CommandOptions): Promise<boolean> {
     return false;
   }
 
-  console.log(
-    `Opening ${DEVICE_LOGIN_URL} in your browser. If it does not open, visit that address ` +
-      'and enter the code gh prints below.'
-  );
-  const result = await loginWithGh(cwd);
+  const result = await loginWithDeviceFlow({
+    onCode: (code) => {
+      console.log(`Open ${code.verificationUri} and enter the code: ${code.userCode}`);
+      openBrowser(code.verificationUri);
+    },
+  });
+
   if (!result.ok) {
-    console.error('GitHub login did not complete.');
-    // gh refuses to store a login while a token is in the environment, so the
-    // only remedy is the one kitcrate would otherwise never mention.
-    if (tokenFromEnvironment()) {
-      console.error(
-        'GH_TOKEN or GITHUB_TOKEN is set, and gh uses it instead of storing a login. ' +
-          'Unset it, then try again.'
-      );
-    }
+    console.error(`GitHub login did not complete: ${result.reason ?? 'unknown reason'}.`);
     return false;
   }
 
-  if (!result.gitCredentials) {
-    console.error(
-      'Signed in, but git was not configured to use the login (`gh auth setup-git` failed). ' +
-        'An https push may ask for a username and password.'
-    );
-  }
-
   console.log(
-    result.login === null ? 'Logged in to GitHub.' : `Logged in to GitHub as ${result.login}.`
+    result.login === null
+      ? `Logged in to GitHub (token in ${result.storage ?? 'storage'}).`
+      : `Logged in to GitHub as ${result.login} (token in ${result.storage ?? 'storage'}).`
   );
   return true;
+}
+
+/** Open a URL in the browser, best effort: a machine with none still gets the URL. */
+function openBrowser(url: string): void {
+  const [command, args] =
+    process.platform === 'darwin'
+      ? ['open', [url]]
+      : process.platform === 'win32'
+        ? ['cmd', ['/c', 'start', '', url]]
+        : ['xdg-open', [url]];
+  const child = spawn(command as string, args as string[], { stdio: 'ignore', detached: true });
+  child.on('error', () => {});
+  child.unref();
 }
 
 /**
@@ -114,9 +120,10 @@ export async function ensureGitHubLogin(
   options: CommandOptions,
   ask: AskConfirm = askConfirm
 ): Promise<boolean> {
+  await resolveGitHubToken();
   if (await isGitHubAuthenticated()) return true;
 
-  if (options.yes || options.json || !isInteractive()) {
+  if (options.yes || options.json || !canPrompt()) {
     console.error(notLoggedInMessage(command));
     return false;
   }

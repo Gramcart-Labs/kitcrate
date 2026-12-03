@@ -1,11 +1,15 @@
-import { authenticatedLogin, isGitHubAuthenticated } from '../core/github-auth.js';
+import {
+  authenticatedLogin,
+  isGitHubAuthenticated,
+  resolveGitHubToken,
+} from '../core/github-auth.js';
 import type { CommandOptions } from '../core/options.js';
 
 /** Usage text for `kitcrate whoami`. */
 export const WHOAMI_USAGE = `Usage: kitcrate whoami
 
-Print the GitHub account kitcrate's gh calls act as, or say that there is
-none. Exits 1 when not logged in.
+Print the GitHub account kitcrate's calls act as, or say that there is none.
+Exits 1 when not logged in.
 
 Options:
   --json    Machine-readable output: { loggedIn, login }
@@ -13,6 +17,8 @@ Options:
 
 /** Handle the `kitcrate whoami` command. */
 export async function whoamiCommand(_argv: string[], options: CommandOptions): Promise<number> {
+  await resolveGitHubToken();
+
   if (!(await isGitHubAuthenticated())) {
     if (options.json) {
       console.log(JSON.stringify({ loggedIn: false, login: null }, null, 2));

@@ -16,7 +16,7 @@
 
 The `skills` CLI installs individual skills but has no notion of a *collection*. kitcrate adds one: author a collection, publish it to GitHub, install the whole set into a project with one command, and keep it updated as the collection grows.
 
-Git is the backend — no server, no registry. GitHub access goes through the `gh` CLI, never a custom OAuth flow: `kitcrate login` drives gh's own browser login and kitcrate never holds the token.
+Git is the backend, no server and no registry. GitHub access goes through the `gh` CLI, and signing in uses GitHub's OAuth device flow: `kitcrate login` shows a code and a URL, and stores the token in your keychain.
 
 ```
 npx kitcrate add acme/web-security     # install a whole collection
@@ -181,7 +181,7 @@ npx kitcrate create --org acme               # publish under the acme organizati
 
 ### `kitcrate login`, `kitcrate logout`, `kitcrate whoami`
 
-GitHub sign-in for the commands that reach GitHub. `login` runs gh's browser flow (it prints a one-time code and opens <https://github.com/login/device>), then lets git use the same credentials. `logout` removes the stored login, asking first. `whoami` prints the account gh acts as.
+GitHub sign-in for the commands that reach GitHub. `login` runs GitHub's device flow: it prints a one-time code, opens <https://github.com/login/device> when it can, waits for you to approve there, and stores the token in your system keychain (or a private file when the machine has no keychain). `logout` removes the stored token, asking first. `whoami` prints the account the GitHub calls act as. When kitcrate has no token, a `gh` login of your own is used.
 
 ```sh
 npx kitcrate login      # already signed in? nothing happens, and the account is named
@@ -189,7 +189,7 @@ npx kitcrate whoami     # matthew-eth724
 npx kitcrate logout     # asks before removing
 ```
 
-`create` and `publish` offer the login when GitHub is not signed in, and say how to sign in when they cannot ask (`--yes`, `--json`, no terminal). The token lives in gh's own credential store; kitcrate never sees it.
+`create` and `publish` offer the login when GitHub is not signed in, and say how to sign in when they cannot ask (`--yes`, `--json`, no terminal). The token is never printed; `gh` receives it as `GH_TOKEN` and git through a credential helper that reads it from the environment.
 
 ### `kitcrate publish [name]`
 
