@@ -90,8 +90,6 @@ describe('kitcrate <command> --help', () => {
   });
 
   it('does not treat the organization as the source a command needs', async () => {
-    // The flag takes its own value, so `kitcrate add source --org acme` never
-    // reads acme as the source and installs from nowhere.
     const { code, stderr } = await run(['add', 'acme/web-security', '--org', 'acme']);
 
     expect(code).toBe(1);

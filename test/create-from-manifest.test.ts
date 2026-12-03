@@ -95,7 +95,7 @@ describe('createCommand from a collection.json', () => {
   let binDir: string;
   let remoteDir: string;
   let originalPath: string | undefined;
-  let originalEnv: Record<string, string | undefined>;
+  let originalEnv: Record<string, string | undefined> = {};
 
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'kitcrate-manifest-'));
@@ -110,25 +110,15 @@ describe('createCommand from a collection.json', () => {
 
     originalPath = process.env['PATH'];
     process.env['PATH'] = `${binDir}:${originalPath ?? ''}`;
-    process.env['GH_STUB_LOG'] = join(root, 'gh.log');
-    process.env['GH_STUB_REMOTE'] = join(root, 'gh-remote.log');
-    process.env['GH_STUB_ORGS'] = '';
-    process.env['KITCRATE_TEST_REMOTE'] = remoteDir;
 
-    originalEnv = {
-      author: process.env['GIT_AUTHOR_NAME'],
-      email: process.env['GIT_AUTHOR_EMAIL'],
-      committer: process.env['GIT_COMMITTER_NAME'],
-      committerEmail: process.env['GIT_COMMITTER_EMAIL'],
-      stubLog: process.env['GH_STUB_LOG'],
-      stubRemote: process.env['GH_STUB_REMOTE'],
-      stubOrgs: process.env['GH_STUB_ORGS'],
-      testRemote: process.env['KITCRATE_TEST_REMOTE'],
-    };
-    process.env['GIT_AUTHOR_NAME'] = 'kitcrate test';
-    process.env['GIT_AUTHOR_EMAIL'] = 'test@kitcrate.local';
-    process.env['GIT_COMMITTER_NAME'] = 'kitcrate test';
-    process.env['GIT_COMMITTER_EMAIL'] = 'test@kitcrate.local';
+    setStubEnv('GH_STUB_LOG', join(root, 'gh.log'));
+    setStubEnv('GH_STUB_REMOTE', join(root, 'gh-remote.log'));
+    setStubEnv('GH_STUB_ORGS', '');
+    setStubEnv('KITCRATE_TEST_REMOTE', remoteDir);
+    setStubEnv('GIT_AUTHOR_NAME', 'kitcrate test');
+    setStubEnv('GIT_AUTHOR_EMAIL', 'test@kitcrate.local');
+    setStubEnv('GIT_COMMITTER_NAME', 'kitcrate test');
+    setStubEnv('GIT_COMMITTER_EMAIL', 'test@kitcrate.local');
   });
 
   afterEach(async () => {
@@ -144,7 +134,15 @@ describe('createCommand from a collection.json', () => {
     await rm(remoteDir, { recursive: true, force: true });
   });
 
-  /** Replace the `gh` stand-in on PATH. */
+  /**
+   * Set an environment variable, remembering the value `afterEach` restores.
+   * Every set goes through here, so no test can leave one behind.
+   */
+  function setStubEnv(name: string, value: string): void {
+    if (!(name in originalEnv)) originalEnv[name] = process.env[name];
+    process.env[name] = value;
+  }
+
   async function writeGhStub(script: string): Promise<void> {
     const ghStub = join(binDir, 'gh');
     await writeFile(ghStub, script, 'utf8');

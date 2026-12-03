@@ -1,10 +1,6 @@
 import { currentGitHubLogin, gh } from '../git/index.js';
 
-/**
- * The topic every collection repository kitcrate creates carries, so a
- * repository that holds a `collection.json` can be told apart from an ordinary
- * skill repository.
- */
+/** The topic every collection repository kitcrate creates carries. */
 export const COLLECTION_TOPIC = 'kitcrate-collection';
 
 /** A new GitHub repository for a collection. */
@@ -13,10 +9,7 @@ export interface NewCollectionRepository {
   readonly sourceDir: string;
   /** Repository name, which is the collection's name. */
   readonly name: string;
-  /**
-   * The organization that owns the repository, or null for the authenticated
-   * user's own account.
-   */
+  /** The organization that owns the repository, or null for the authenticated user's own account. */
   readonly owner: string | null;
   readonly visibility: 'private' | 'public';
   /** Remote name `gh` adds, already checked against the names in use. */
@@ -66,9 +59,8 @@ export async function createCollectionRepository(
   }
 
   // `gh repo create` reads a bare name as the authenticated user's own account,
-  // but `gh repo edit` takes `[HOST/]OWNER/REPO` and nothing else. The
-  // repository exists by now, so a login `gh` cannot give us costs the topic
-  // and nothing else.
+  // but `gh repo edit` takes `[HOST/]OWNER/REPO` and nothing else, and the
+  // repository exists by now.
   const account = owner ?? (await currentGitHubLogin(sourceDir));
   const topic =
     account === null ? false : await addCollectionTopic(sourceDir, `${account}/${name}`);
@@ -89,17 +81,13 @@ async function addCollectionTopic(sourceDir: string, slug: string): Promise<bool
 
 /**
  * The organizations the authenticated user belongs to, or the reason `gh` could
- * not list them. A user with no organizations is a success with an empty list.
+ * not list them.
  */
 export type Organizations =
   | { readonly ok: true; readonly logins: readonly string[] }
   | { readonly ok: false; readonly reason: string };
 
-/**
- * Ask `gh` which organizations this user belongs to. The answer decides which
- * organizations `create` offers, and a user who passed `--org` never asks, so a
- * failure here only costs the choice.
- */
+/** Ask `gh` which organizations the authenticated user belongs to. */
 export async function listUserOrganizations(cwd: string): Promise<Organizations> {
   const result = await gh(['api', 'user/orgs', '--paginate', '--jq', '.[].login'], cwd);
   if (result.code !== 0) {
@@ -109,7 +97,7 @@ export async function listUserOrganizations(cwd: string): Promise<Organizations>
   return { ok: true, logins: parseOrganizationLogins(result.stdout) };
 }
 
-/** One login per line, with the blank lines `gh --jq` leaves dropped. */
+/** One login per line, with the empty lines dropped. */
 export function parseOrganizationLogins(stdout: string): readonly string[] {
   return stdout
     .split('\n')

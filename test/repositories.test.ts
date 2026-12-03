@@ -10,8 +10,10 @@ describe('parseOrganizationLogins', () => {
     expect(parseOrganizationLogins('acme\nother-org\n')).toEqual(['acme', 'other-org']);
   });
 
-  it('drops the blank lines `gh --jq` leaves when there are no organizations', () => {
-    expect(parseOrganizationLogins('\n\n')).toEqual([]);
+  it('reads an answer with no organizations as none', () => {
+    // `gh --jq` answers with one login per line and a trailing newline, so an
+    // empty answer is an empty line, which split leaves as an empty string.
+    expect(parseOrganizationLogins('\n')).toEqual([]);
     expect(parseOrganizationLogins('')).toEqual([]);
   });
 

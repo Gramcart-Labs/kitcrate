@@ -32,11 +32,7 @@ export function gh(args: readonly string[], cwd?: string): Promise<GitResult> {
   return run('gh', args, cwd);
 }
 
-/**
- * The login of the GitHub account `gh` is authenticated as, or null when it
- * could not be read. Both commands that create a repository report where it
- * went, so both need it.
- */
+/** The login of the GitHub account `gh` is authenticated as, or null when it cannot be read. */
 export async function currentGitHubLogin(cwd?: string): Promise<string | null> {
   const result = await gh(['api', 'user', '--jq', '.login'], cwd);
   const login = result.stdout.trim();

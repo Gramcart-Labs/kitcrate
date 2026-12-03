@@ -144,7 +144,7 @@ describe('createCommand', () => {
   let root: string;
   let binDir: string;
   let originalPath: string | undefined;
-  let originalEnv: Record<string, string | undefined>;
+  let originalEnv: Record<string, string | undefined> = {};
 
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'kitcrate-create-'));
@@ -155,26 +155,13 @@ describe('createCommand', () => {
 
     originalPath = process.env['PATH'];
     process.env['PATH'] = `${binDir}:${originalPath ?? ''}`;
-    process.env['GH_STUB_LOG'] = join(root, 'gh.log');
-    process.env['GH_STUB_REMOTE'] = join(root, 'gh-remote.log');
-    process.env['GH_STUB_ORGS'] = '';
-
-    // Keyed by the environment variable's real name, because `afterEach`
-    // restores each entry under its own key. A label here would restore nothing.
-    originalEnv = {
-      author: process.env['GIT_AUTHOR_NAME'],
-      email: process.env['GIT_AUTHOR_EMAIL'],
-      committer: process.env['GIT_COMMITTER_NAME'],
-      committerEmail: process.env['GIT_COMMITTER_EMAIL'],
-      GH_STUB_LOG: process.env['GH_STUB_LOG'],
-      GH_STUB_REMOTE: process.env['GH_STUB_REMOTE'],
-      GH_STUB_ORGS: process.env['GH_STUB_ORGS'],
-      GH_STUB_TOPIC_FAILS: process.env['GH_STUB_TOPIC_FAILS'],
-    };
-    process.env['GIT_AUTHOR_NAME'] = 'kitcrate test';
-    process.env['GIT_AUTHOR_EMAIL'] = 'test@kitcrate.local';
-    process.env['GIT_COMMITTER_NAME'] = 'kitcrate test';
-    process.env['GIT_COMMITTER_EMAIL'] = 'test@kitcrate.local';
+    setStubEnv('GH_STUB_LOG', join(root, 'gh.log'));
+    setStubEnv('GH_STUB_REMOTE', join(root, 'gh-remote.log'));
+    setStubEnv('GH_STUB_ORGS', '');
+    setStubEnv('GIT_AUTHOR_NAME', 'kitcrate test');
+    setStubEnv('GIT_AUTHOR_EMAIL', 'test@kitcrate.local');
+    setStubEnv('GIT_COMMITTER_NAME', 'kitcrate test');
+    setStubEnv('GIT_COMMITTER_EMAIL', 'test@kitcrate.local');
 
     // Reading the real lock files scans every agent's directory on the machine,
     // which is slow and depends on what happens to be installed. A skill this
@@ -193,6 +180,15 @@ describe('createCommand', () => {
     await rm(root, { recursive: true, force: true });
     await rm(binDir, { recursive: true, force: true });
   });
+
+  /**
+   * Set an environment variable, remembering the value `afterEach` restores.
+   * Every set goes through here, so no test can leave one behind.
+   */
+  function setStubEnv(name: string, value: string): void {
+    if (!(name in originalEnv)) originalEnv[name] = process.env[name];
+    process.env[name] = value;
+  }
 
   /** Replace the `gh` stand-in on PATH. */
   async function writeGhStub(script: string): Promise<void> {
@@ -447,7 +443,7 @@ describe('createCommand', () => {
     expect(result.topic).toBe('kitcrate-collection');
 
     // gh was asked for the organization's repository, private, and pushed, and
-    // the topic went to that same repository: `gh repo edit` takes owner/name.
+    // the topic went to that same repository.
     const calls = await ghInvocations();
     expect(calls.join('\n')).toContain(`repo create acme/${result.name} --private --push`);
     expect(calls.join('\n')).toContain(
@@ -487,12 +483,11 @@ describe('createCommand', () => {
 
   it('publishes even when gh refuses the topic', async () => {
     await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
-    process.env['GH_STUB_TOPIC_FAILS'] = '1';
+    setStubEnv('GH_STUB_TOPIC_FAILS', '1');
 
     const { code, stdout } = await runCreate(root, { json: false });
 
     expect(code).toBe(0);
-    // The repository exists, so the refused topic is a note rather than a failure.
     expect(stdout).toContain('did not add the kitcrate-collection topic');
     const created = await ghInvocations();
     expect(created.join('\n')).toContain('repo create');

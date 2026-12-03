@@ -83,13 +83,7 @@ Options:
 Run \`kitcrate <command> --help\` for command-specific help.`);
 }
 
-/**
- * Parse CLI flags from argv.
- *
- * `--org` takes the organization's login as its value, so the argument is
- * consumed here. A value that names no organization is a typo rather than a
- * destination, and is reported instead of being read as one.
- */
+/** Parse CLI flags from argv. `--org` takes the organization's login as its value. */
 function parseFlags(argv: string[]): CommandOptions & {
   args: string[];
   org?: string;
@@ -104,8 +98,7 @@ function parseFlags(argv: string[]): CommandOptions & {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     const value = argv[i + 1];
-    // `--org=acme` is how the flag is spelled when the shell would otherwise
-    // swallow the value, and `--org acme` is how it is spelled by hand.
+    // `--org=acme` is the same flag spelled the long-option way.
     const inlineValue = arg?.startsWith('--org=') ? arg.slice('--org='.length) : undefined;
     if (arg === '--org' || inlineValue !== undefined) {
       const named = inlineValue ?? value;
@@ -160,8 +153,6 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
 
-  // A flag that names no organization, and a command that never creates a
-  // repository, are both destinations the user did not ask for.
   if (flagError !== undefined) {
     console.error(flagError);
     return 1;

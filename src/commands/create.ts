@@ -64,15 +64,14 @@ export async function createCommand(argv: string[], options: CommandOptions): Pr
   const target = argv[0] ?? process.cwd();
 
   try {
-    // A path that names nothing fails before the questions start, rather than
-    // after one of them.
+    // A path that names nothing fails before any question is asked.
     if (!existsSync(resolve(target))) {
       console.error(`Could not find ${target}.`);
       return 1;
     }
 
-    // 1. Which GitHub account owns the repository. It comes before anything
-    // else because everything after it publishes there.
+    // Step 0. Which GitHub account owns the repository: everything after it
+    // publishes there.
     const owner = await chooseRepositoryOwner(options);
     if (!owner.ok) return owner.exitCode;
 
@@ -436,8 +435,7 @@ async function publishCollection(request: PublishRequest): Promise<number> {
     );
   }
 
-  // Step 10. Create the GitHub repository and push, under the owner chosen at
-  // the start and the remote name chosen above.
+  // Step 10. Create the GitHub repository and push.
   const created = await createCollectionRepository({ sourceDir, name, owner, visibility, remote });
   if (!created.ok) {
     console.error(created.reason);
@@ -447,9 +445,7 @@ async function publishCollection(request: PublishRequest): Promise<number> {
     say(json, `Note: gh did not add the ${COLLECTION_TOPIC} topic to ${created.repository}.`);
   }
 
-  // Step 11. Report the result. The install command needs the account that
-  // owns the repository, which an organization names outright and the user's
-  // own account answers for.
+  // Step 11. Report the result.
   const result = {
     name,
     version,
@@ -489,8 +485,7 @@ async function publishCollection(request: PublishRequest): Promise<number> {
     console.log(`  excluded from publish: ${excluded.join(', ')}`);
   }
   console.log(`\nInstall with:`);
-  // A repository created under the user's own account is only named after it,
-  // because `gh` never told us which account that is.
+  // gh could not name the account the repository went under.
   const installFrom = created.owner === null ? `<user>/${name}` : created.repository;
   console.log(`  kitcrate add github:${installFrom}`);
 
@@ -647,15 +642,17 @@ async function collectInputs(context: {
 }
 
 /**
- * The choices the publish-under prompt offers. The empty value is the user's
- * own account, because clack's select carries strings and `gh repo create`
- * reads a bare name as exactly that.
+ * The prompt answer that selects the user's own account rather than an
+ * organization, and therefore names no owner.
  */
+export const OWN_ACCOUNT = '';
+
+/** The choices the publish-under prompt offers: the user's own account, then each organization. */
 export function repositoryOwnerOptions(
   logins: readonly string[]
 ): readonly { readonly value: string; readonly label: string; readonly hint: string }[] {
   return [
-    { value: '', label: 'your own account', hint: 'a repository under your GitHub user' },
+    { value: OWN_ACCOUNT, label: 'your own account', hint: 'a repository under your GitHub user' },
     ...logins.map((login) => ({
       value: login,
       label: login,
@@ -666,16 +663,10 @@ export function repositoryOwnerOptions(
 
 /** The owner a prompt answer names, or null for the user's own account. */
 export function ownerFromAnswer(answer: string): string | null {
-  return answer === '' ? null : answer;
+  return answer === OWN_ACCOUNT ? null : answer;
 }
 
-/**
- * Ask which GitHub account owns the repository this publish creates.
- *
- * The organizations the user belongs to come from `gh`, and their own account is
- * always on the list. A run that cannot ask publishes under the user's own
- * account, which is what kitcrate did before organizations were a choice.
- */
+/** Ask which GitHub account owns the repository this publish creates. */
 async function chooseRepositoryOwner(options: CommandOptions): Promise<OwnerChoice> {
   const { org, yes, json } = options;
   if (org !== undefined) return { ok: true, owner: org };
@@ -689,7 +680,7 @@ async function chooseRepositoryOwner(options: CommandOptions): Promise<OwnerChoi
 
   const answer = await select({
     message: 'Publish under',
-    // clack's select takes the array as mutable; the options themselves are not written.
+    // clack's select takes the array as mutable.
     options: [...repositoryOwnerOptions(organizations.logins)],
     initialValue: '',
   });
