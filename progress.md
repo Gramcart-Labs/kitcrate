@@ -415,3 +415,27 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   which is how a CI run would publish to the wrong account), a new "Every new repository is tagged as
   a collection" section in `docs/publishing-changes.md`, and the `create`/`publish` rows in
   `AGENTS.md`.
+
+- feat-029 (done): GitHub sign-in as `kitcrate login`, `logout`, and `whoami`, and a login gate in
+  `create` and `publish`. Issue #4 asked for kitcrate's own OAuth device flow, with a `client_id` and
+  a keychain. Two facts changed the design. `POST https://github.com/login/device/code` with that
+  `client_id` answers `{"error":"Not Found"}`, checked live, so the flow cannot be built or verified
+  against GitHub as written. And AGENTS.md's non-negotiable rule is "Never store or log tokens.
+  Delegate auth to gh." gh already runs the same device flow (`gh auth login --web`) and already
+  keeps the token in the system credential store, so kitcrate drives gh's login and never sees the
+  token. `src/git/index.ts` gained `runInteractive` (inherited stdio) for the browser flow, and
+  `src/core/github-auth.ts` owns every auth decision: `isGitHubAuthenticated` (from `gh auth
+  token`'s exit code, asked locally; `gh auth status` was the first cut and is wrong for this,
+  because it validates the token over the network, so an unreachable GitHub reads as "not
+  logged in" and the login offered for it cannot work offline either),
+  `authenticatedLogin`, `loginWithGh` (login, then `gh auth setup-git` so an https push works),
+  and `logoutFromGh`. `src/commands/login.ts`'s `ensureGitHubLogin` is called first by `create`
+  and `publish`: interactive runs confirm and log in, `--yes`/`--json`/no-TTY runs name
+  `kitcrate login` and stop. Verified on the built CLI: `whoami` printed `matthew-eth724` against
+  the real gh and `login` reported already signed in; in a pty against a gh stub with no login,
+  the create prompt ran the flow (device URL and one-time code shown), reported `Logged in to
+  GitHub as stub-user`, and the create carried on to publish. `test/github-auth.test.ts` (8
+  tests) covers whoami's three states (signed in, signed out, signed in but the account
+  unreadable), login's no-op and no-terminal paths, and logout's removal, no-op, and `--yes`
+  refusal; create and publish each gained a test that a signed-out `--yes` run creates no
+  repository.
