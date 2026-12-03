@@ -272,6 +272,26 @@
       ],
       "status": "done",
       "evidence": "pnpm typecheck, lint, test (215 passed, 20 files) and build pass. add and install called listInstalledSkills with no scope, reading both the project and the global lock; each now passes the scope it operates on, so a project-scope add/install stops reading the global scope entirely. Measured on this machine: the add.test.ts read path dropped from ~4.3s to ~0.8s, and the whole-file timeout count fell from 4 to 0. vitest testTimeout raised to 30s because the add/install/remove integration suites install real skills into the global scope (linked into every agent directory), which is a few seconds of genuine work on a real machine, well past the 5s default."
+    },
+    {
+      "id": "feat-027",
+      "name": "kitcrate create --org",
+      "description": "kitcrate create probes gh for the organizations the user belongs to, offers them with the user's own account, and publishes the new repository under the chosen organization; --org <org-name> answers the question without asking",
+      "dependencies": [
+        "feat-017"
+      ],
+      "status": "done",
+      "evidence": "pnpm typecheck, lint, test (247 passed, 23 files) and build pass. src/core/repositories.ts owns the GitHub side of a publish: repositorySlug, parseOrganizationLogins, listUserOrganizations (gh api user/orgs --paginate), canPushTo, and createCollectionRepository. src/git/index.ts gained currentGitHubLogin. src/cli.ts parses --org with its value or after an equals sign, refuses it on any command other than create, and reports a missing or empty value. Both create modes ask for the owner first (step 0), pass it through PublishRequest, and report owner, organization, repository and topic in the JSON. Verified on the built CLI over a pty against a local bare repository with a gh stub: the prompt listed the user's own account plus the two stub organizations, two arrow-downs chose beta-orgs, and the run printed 'published under the \"beta-orgs\" organization' and 'kitcrate add github:beta-orgs/interactive-project', with gh asked for 'repo create beta-orgs/interactive-project --private --push'; non-interactive --org acme reported owner acme, repository acme/org-project and pushed collection.json plus the skill folders at v0.1.0; with the stub listing no organizations the prompt was skipped and the publish went under the user's own account. test/create.test.ts covers --org, the install line, and the choices the prompt offers; test/cli.test.ts covers the two refusals and that the organization is never read as a source."
+    },
+    {
+      "id": "feat-028",
+      "name": "Tag every new collection repository with the kitcrate-collection topic",
+      "description": "A repository kitcrate creates on GitHub carries the kitcrate-collection topic, so a repository holding a collection.json can be told apart from an ordinary skill repository. create and publish share one gh repo create helper",
+      "dependencies": [
+        "feat-021"
+      ],
+      "status": "done",
+      "evidence": "pnpm typecheck, lint, test (247 passed, 23 files) and build pass. createCollectionRepository in src/core/repositories.ts is the one place that runs gh repo create and then gh repo edit <owner>/<name> --add-topic kitcrate-collection; src/commands/create.ts and src/commands/publish.ts both call it, so a publish to a new repository gets the topic as well. gh repo create reads a bare name as the authenticated user, but gh repo edit takes [HOST/]OWNER/REPO and nothing else, so the helper resolves the account (the organization, or gh api user) and hands the edit the full slug; on the default path create --yes --json --json logged repo create skills and repo edit stub-user/skills --add-topic kitcrate-collection. A topic gh refuses is reported and does not fail the publish, because the repository exists by then. An independent review caught the first cut, which passed the bare name to gh repo edit and so never tagged a repository under the user's own account; the three gh stubs now refuse a slug without a slash, the way the real CLI does, and reverting the fix fails three create tests. test/create.test.ts covers the topic being added and a refused one (GH_STUB_TOPIC_FAILS, now restored after each test, which shuffling the suite order proved was leaking), test/publish.test.ts asserts repo edit stub-user/web-security --add-topic kitcrate-collection, and test/create-from-manifest.test.ts carries the same stub guard. Verified on the built CLI for both a create and a publish to a new repository."
     }
   ]
 }

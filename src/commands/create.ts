@@ -14,13 +14,17 @@ import { normalizeCollectionName } from '../core/name.js';
 import { withProgress } from './progress.js';
 import { chooseRemoteName } from '../core/remote.js';
 import { ensureReleaseTag } from '../core/release.js';
+import {
+  COLLECTION_TOPIC,
+  createCollectionRepository,
+  listUserOrganizations,
+} from '../core/repositories.js';
 import { resolveMemberSources } from '../core/member-sources.js';
 import { githubOwnerRepo } from '../core/source.js';
 import { discoverSkillsInDirectory, type DiscoveredSkill } from '../skills/index.js';
 import { pickSkills } from './pick-skills.js';
 import {
   git,
-  gh,
   hasCommits,
   listCommittedFiles,
   listRemotes,
@@ -51,6 +55,8 @@ Arguments:
 Options:
   --yes     Non-interactive use: take every discovered skill, publish private
   --json    Machine-readable output
+  --org <org-name> Publish the repository under this GitHub organization instead of
+            your own account. Takes precedence over --yes and --json.
   --debug   Include stack traces on errors`;
 
 /** Handle the `kitcrate create` command. */
@@ -58,13 +64,26 @@ export async function createCommand(argv: string[], options: CommandOptions): Pr
   const target = argv[0] ?? process.cwd();
 
   try {
+    // A path that names nothing fails before any question is asked.
+    if (!existsSync(resolve(target))) {
+      console.error(`Could not find ${target}.`);
+      return 1;
+    }
+
+    // Step 0. Which GitHub account owns the repository: everything after it
+    // publishes there.
+    const owner = await chooseRepositoryOwner(options);
+    if (!owner.ok) return owner.exitCode;
+
     // A manifest the author already wrote publishes from that manifest: no
     // discovery and no picker, because the manifest already named the members.
     // Anything else is the discovery flow.
     const manifestPath = manifestTargetFor(target);
-    if (manifestPath !== null) return await publishFromManifest(manifestPath, options);
+    if (manifestPath !== null) {
+      return await publishFromManifest(manifestPath, options, owner.owner);
+    }
 
-    return await publishFromDiscovery(target, options);
+    return await publishFromDiscovery(target, options, owner.owner);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`Failed to create collection: ${message}`);
@@ -95,7 +114,11 @@ function manifestTargetFor(target: string): string | null {
  * consumers from that repository and has no folder here, and only a local
  * member (`.` or a path beside the manifest) has one to stage.
  */
-async function publishFromManifest(manifestPath: string, options: CommandOptions): Promise<number> {
+async function publishFromManifest(
+  manifestPath: string,
+  options: CommandOptions,
+  owner: string | null
+): Promise<number> {
   const { yes, json } = options;
   const sourceDir = dirname(resolve(manifestPath));
 
@@ -169,6 +192,7 @@ async function publishFromManifest(manifestPath: string, options: CommandOptions
     sourceDir,
     manifest,
     visibility: visibility.visibility,
+    owner,
     skillFolders,
     gitignoreStatus,
     json,
@@ -182,7 +206,11 @@ async function publishFromManifest(manifestPath: string, options: CommandOptions
  * visibility, then chooses which skills go in. Everything after that is the
  * same publish gate the manifest mode runs.
  */
-async function publishFromDiscovery(sourceDir: string, options: CommandOptions): Promise<number> {
+async function publishFromDiscovery(
+  sourceDir: string,
+  options: CommandOptions,
+  owner: string | null
+): Promise<number> {
   const { yes, json } = options;
 
   // 1. Discover skills with the `skills` CLI's own discovery.
@@ -264,6 +292,7 @@ async function publishFromDiscovery(sourceDir: string, options: CommandOptions):
     sourceDir,
     manifest,
     visibility,
+    owner,
     skillFolders: selectedSkills.map((skill) => skill.path),
     gitignoreStatus,
     json,
@@ -277,6 +306,8 @@ interface PublishRequest {
   /** The manifest to publish, written to `sourceDir/collection.json` as it stands. */
   readonly manifest: CollectionManifest;
   readonly visibility: 'private' | 'public';
+  /** The organization that owns the new repository, or null for the user's account. */
+  readonly owner: string | null;
   /** Member folders to stage, relative to `sourceDir`. Nothing else is staged. */
   readonly skillFolders: readonly string[];
   readonly gitignoreStatus: GitignoreStatus;
@@ -294,7 +325,7 @@ interface PublishRequest {
  * do not block) the same for both.
  */
 async function publishCollection(request: PublishRequest): Promise<number> {
-  const { sourceDir, manifest, visibility, skillFolders, gitignoreStatus, json } = request;
+  const { sourceDir, manifest, visibility, owner, skillFolders, gitignoreStatus, json } = request;
   const { name, version } = manifest;
   const tag = `v${version}`;
 
@@ -404,16 +435,14 @@ async function publishCollection(request: PublishRequest): Promise<number> {
     );
   }
 
-  // Step 10. gh repo create, under the remote name chosen above.
-  const visibilityFlag = visibility === 'public' ? '--public' : '--private';
-  const ghResult = await gh(
-    ['repo', 'create', name, visibilityFlag, '--source', sourceDir, '--remote', remote, '--push'],
-    sourceDir
-  );
-  if (ghResult.code !== 0) {
-    const detail = ghResult.stderr.trim() || ghResult.stdout.trim();
-    console.error(`Failed to create GitHub repo: ${detail}`);
+  // Step 10. Create the GitHub repository and push.
+  const created = await createCollectionRepository({ sourceDir, name, owner, visibility, remote });
+  if (!created.ok) {
+    console.error(created.reason);
     return 1;
+  }
+  if (!created.topic) {
+    say(json, `Note: gh did not add the ${COLLECTION_TOPIC} topic to ${created.repository}.`);
   }
 
   // Step 11. Report the result.
@@ -422,6 +451,10 @@ async function publishCollection(request: PublishRequest): Promise<number> {
     version,
     description: manifest.description,
     visibility,
+    owner: created.owner,
+    organization: owner,
+    repository: created.repository,
+    topic: created.topic ? COLLECTION_TOPIC : null,
     remote,
     skills: manifest.skills.map((member) => ({ name: member.skill, source: member.source })),
     manifestHash,
@@ -435,6 +468,9 @@ async function publishCollection(request: PublishRequest): Promise<number> {
   }
 
   console.log(`\nCollection "${name}" published (${tag}).`);
+  if (owner !== null) {
+    console.log(`  published under the "${owner}" organization.`);
+  }
   if (remote !== 'origin') {
     console.log(`  published to the "${remote}" remote, because "origin" was already taken.`);
   }
@@ -449,7 +485,9 @@ async function publishCollection(request: PublishRequest): Promise<number> {
     console.log(`  excluded from publish: ${excluded.join(', ')}`);
   }
   console.log(`\nInstall with:`);
-  console.log(`  kitcrate add github:<user>/${name}`);
+  // gh could not name the account the repository went under.
+  const installFrom = created.owner === null ? `<user>/${name}` : created.repository;
+  console.log(`  kitcrate add github:${installFrom}`);
 
   return 0;
 }
@@ -472,6 +510,9 @@ type CollectedInputs =
 /** Either a visibility or an exit code. */
 type VisibilityChoice =
   { readonly ok: true; readonly visibility: 'private' | 'public' } | Cancelled;
+
+/** Either the owner of the new repository or an exit code. */
+type OwnerChoice = { readonly ok: true; readonly owner: string | null } | Cancelled;
 
 /** A prompt was cancelled: clack reports it with a distinct symbol rather than by throwing. */
 const MODE_EXIT_CANCELLED = 130;
@@ -598,6 +639,54 @@ async function collectInputs(context: {
     visibility: visibilityAnswer.visibility,
     selectedSkills,
   };
+}
+
+/**
+ * The prompt answer that selects the user's own account rather than an
+ * organization, and therefore names no owner.
+ */
+export const OWN_ACCOUNT = '';
+
+/** The choices the publish-under prompt offers: the user's own account, then each organization. */
+export function repositoryOwnerOptions(
+  logins: readonly string[]
+): readonly { readonly value: string; readonly label: string; readonly hint: string }[] {
+  return [
+    { value: OWN_ACCOUNT, label: 'your own account', hint: 'a repository under your GitHub user' },
+    ...logins.map((login) => ({
+      value: login,
+      label: login,
+      hint: 'an organization you belong to',
+    })),
+  ];
+}
+
+/** The owner a prompt answer names, or null for the user's own account. */
+export function ownerFromAnswer(answer: string): string | null {
+  return answer === OWN_ACCOUNT ? null : answer;
+}
+
+/** Ask which GitHub account owns the repository this publish creates. */
+async function chooseRepositoryOwner(options: CommandOptions): Promise<OwnerChoice> {
+  const { org, yes, json } = options;
+  if (org !== undefined) return { ok: true, owner: org };
+  if (yes || json || !isInteractive()) return { ok: true, owner: null };
+
+  const organizations = await listUserOrganizations(process.cwd());
+  if (!organizations.ok) {
+    log.warn(`Could not list your GitHub organizations: ${organizations.reason}`);
+  }
+  if (!organizations.ok || organizations.logins.length === 0) return { ok: true, owner: null };
+
+  const answer = await select({
+    message: 'Publish under',
+    // clack's select takes the array as mutable.
+    options: [...repositoryOwnerOptions(organizations.logins)],
+    initialValue: '',
+  });
+  if (isCancel(answer)) return cancelled();
+
+  return { ok: true, owner: ownerFromAnswer(answer) };
 }
 
 /**

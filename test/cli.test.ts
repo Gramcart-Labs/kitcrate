@@ -65,6 +65,37 @@ describe('kitcrate <command> --help', () => {
     expect(code).toBe(1);
     expect(stderr).toContain('Usage: kitcrate add');
   });
+
+  it('reports --org when it names no organization', async () => {
+    const { code, stderr } = await run(['create', '--org']);
+
+    expect(code).toBe(1);
+    expect(stderr).toContain('--org needs the organization to publish under');
+  });
+
+  it('reports --org= when the value after the equals sign names no organization', async () => {
+    const { code, stderr } = await run(['create', '--org=']);
+
+    expect(code).toBe(1);
+    expect(stderr).toContain('--org needs the organization to publish under');
+  });
+
+  it('reports --org on a command that publishes no repository', async () => {
+    for (const command of ['list', 'add', 'install', 'publish']) {
+      const { code, stderr } = await run([command, 'acme/web-security', '--org', 'acme']);
+
+      expect(code).toBe(1);
+      expect(stderr).toContain('--org belongs to `kitcrate create`');
+    }
+  });
+
+  it('does not treat the organization as the source a command needs', async () => {
+    const { code, stderr } = await run(['add', 'acme/web-security', '--org', 'acme']);
+
+    expect(code).toBe(1);
+    expect(stderr).toContain('--org belongs to `kitcrate create`');
+    expect(stderr).not.toContain('Usage: kitcrate add');
+  });
 });
 
 describe('the entry point', () => {

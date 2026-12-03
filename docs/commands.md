@@ -14,9 +14,14 @@ Run `kitcrate <command> --help` for the same text from the CLI.
 | `--yes` | Non-interactive. `add` installs into this project; `update`, `remove`, and `publish` proceed without asking. |
 | `--json` | Machine-readable output. Suppresses the spinner and all colour, and implies `--yes` for any prompt. |
 | `--global` | **`add` only.** Install into `~/.agents/skills` instead of the project. Other commands read the scope from the lockfile. |
+| `--org <org-name>` | **`create` only.** Publish the new repository under this GitHub organization instead of your own account. Refused on any other command, which publishes no new repository. |
 | `--debug` | Print a stack trace on error instead of a one-line message. |
 | `--allow-secrets` | Accepted and ignored. Secret findings never block a publish; the flag remains so older scripts keep working. |
 | `--help`, `-h` | Command-specific usage. Answered by the dispatcher, so it never reaches a command as an argument. |
+
+`--org` takes the organization's login either as its own argument (`--org acme`) or after an equals
+sign (`--org=acme`). Any other command refuses it: only `create` publishes a new repository, so a
+silently ignored flag would publish to the wrong account.
 
 ## What each command needs
 
@@ -173,14 +178,22 @@ npx kitcrate validate --json
 Publish a **new** collection, one of two ways — it picks which from the argument:
 
 ```sh
-npx kitcrate create                        # discover skills in the current directory
-npx kitcrate create path/to/skills         # discover skills there
-npx kitcrate create path/to/collection.json   # publish straight from an existing manifest
+npx kitcrate create                              # discover skills in the current directory
+npx kitcrate create path/to/skills               # discover skills there
+npx kitcrate create path/to/collection.json      # publish straight from an existing manifest
+npx kitcrate create --org acme                   # publish under the acme organization
 ```
 
 | Argument | Meaning |
 |---|---|
 | `[path]` | A directory to discover skills in, **or** a `collection.json` to publish from. A directory holding a `collection.json` is treated as a manifest. Defaults to the current directory. |
+| `--org <org-name>` | The organization that owns the new repository. `--org=acme` is the same flag. |
+
+- **The first question, in both modes, is which account owns the repository.** `gh api user/orgs`
+  lists the organizations you belong to and the prompt offers them, with your own account as the
+  first choice. `--org acme` answers it without asking, and it wins over `--yes` and `--json`; *the
+  question* is what those skip, along with a non-TTY run, where the repository goes under your own
+  account. A failed listing is a warning, not a stop.
 
 ### Discover mode
 
@@ -217,6 +230,9 @@ npx kitcrate create path/to/collection.json   # publish straight from an existin
   reported and do not block the publish.
 - Picks a free remote name: `origin` if it is free, else `github`. Never renames or removes yours. If
   both are taken, it stops before the commit.
+- Tags the new repository with the `kitcrate-collection` topic, so a repository that holds a
+  `collection.json` can be told apart from an ordinary skill repository. `gh` refusing the topic is
+  reported and does not fail the publish. See [Publishing changes](publishing-changes.md).
 - Retryable: an index already matching `HEAD` skips the commit, and a `v0.1.0` tag kitcrate itself
   made moves to the new commit. A tag kitcrate did not make is left alone and the publish stops.
 
@@ -245,6 +261,7 @@ npx kitcrate publish web-security --yes
   [Publishing changes](publishing-changes.md).
 - Bumps the patch version, commits as `chore: collection <name> v<version>`, tags `v<version>`, pushes.
 - `gh api repos/{owner}/{repo} --jq .permissions.push` decides the destination: with push access, the
-  collection's own repository; without it, a new private repository under your account.
+  collection's own repository; without it, a new private repository under your account — which also
+  gets the `kitcrate-collection` topic.
 - Nothing to publish is not a release: if no skill was added and no member changed, no version is
   raised and nothing is pushed.

@@ -71,6 +71,18 @@ In the second case the old repository stays as `origin` in the clone and the new
 free name: `github` when `origin` is taken. kitcrate never renames or removes a remote that was
 already there; if both names are taken it stops before committing anything.
 
+## Every new repository is tagged as a collection
+
+A repository kitcrate creates — by `kitcrate create`, or by `publish` publishing to a new one — is
+tagged with the `kitcrate-collection` topic:
+
+```sh
+gh repo edit acme/web-security --add-topic kitcrate-collection
+```
+
+The collection's own repository is not touched when you have push access to it, because a topic is
+not a change to the collection. `gh` refusing the topic is reported; it does not fail the publish.
+
 ## Nothing to publish is not a release
 
 If no skill is added and no member changed, no version is raised and nothing is pushed. `--yes` on a

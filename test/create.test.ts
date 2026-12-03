@@ -3,7 +3,7 @@ import { basename, join } from 'path';
 import { tmpdir } from 'os';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { discoverSkillsInDirectory } from '../src/skills/index.js';
-import { createCommand } from '../src/commands/create.js';
+import { createCommand, ownerFromAnswer, repositoryOwnerOptions } from '../src/commands/create.js';
 import { normalizeCollectionName } from '../src/core/name.js';
 import { CollectionManifestSchema } from '../src/core/manifest.js';
 import { git } from '../src/git/index.js';
@@ -21,28 +21,71 @@ async function writeSkill(dir: string, name: string, description: string): Promi
 }
 
 /**
- * A stand-in for `gh repo create <name> --source <dir> --push [--remote <name>]`.
- * It fails the way gh does when the requested remote name is already taken,
- * and records the name it was asked for so the test can read it back.
+ * A stand-in for the `gh` calls `create` makes. `api user/orgs` answers with
+ * `$GH_STUB_ORGS` and `api user` names the account, `repo create` records the
+ * slug, the flags, the source and the remote it was asked for and fails the way
+ * gh does when the remote name is already taken, and `repo edit` records the
+ * topic it was asked to add and refuses a name gh would refuse.
  */
 const GH_STUB = `#!/bin/sh
-source_dir=""
-remote="origin"
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --source) source_dir="$2"; shift 2 ;;
-    --remote|-r) remote="$2"; shift 2 ;;
-    --push|--public|--private) shift ;;
-    *) shift ;;
-  esac
-done
-printf '%s\\n' "$remote" > "$GH_STUB_LOG"
-if git -C "$source_dir" remote get-url "$remote" >/dev/null 2>&1; then
-  echo "X Unable to add remote \\"$remote\\"" >&2
-  exit 1
-fi
-git -C "$source_dir" remote add "$remote" "https://github.com/fixture/$remote.git" 2>/dev/null
-exit 0
+case "$1" in
+  api)
+    case "$2" in
+      user) echo "stub-user"; exit 0 ;;
+      user/orgs) printf '%s\\n' $GH_STUB_ORGS; exit 0 ;;
+    esac
+    exit 0 ;;
+  repo)
+    sub="$2"
+    printf 'repo %s' "$sub" >> "$GH_STUB_LOG"
+    shift 2
+    if [ "$sub" = "create" ]; then
+      slug="$1"; shift
+      printf ' %s' "$slug" >> "$GH_STUB_LOG"
+      source_dir=""
+      remote="origin"
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --source) source_dir="$2"; shift 2 ;;
+          --remote|-r) remote="$2"; shift 2 ;;
+          --push|--public|--private) printf ' %s' "$1" >> "$GH_STUB_LOG"; shift ;;
+          *) shift ;;
+        esac
+      done
+      printf ' remote=%s source=%s\\n' "$remote" "$source_dir" >> "$GH_STUB_LOG"
+      printf '%s\\n' "$remote" > "$GH_STUB_REMOTE"
+      if git -C "$source_dir" remote get-url "$remote" >/dev/null 2>&1; then
+        echo "X Unable to add remote \\"$remote\\"" >&2
+        exit 1
+      fi
+      git -C "$source_dir" remote add "$remote" "https://github.com/fixture/$remote.git" 2>/dev/null
+      exit 0
+    fi
+    if [ "$sub" = "edit" ]; then
+      slug="$1"; shift
+      printf ' %s' "$slug" >> "$GH_STUB_LOG"
+      # gh takes [HOST/]OWNER/REPO here and nothing else, so a bare repository
+      # name is refused the way the real CLI refuses it.
+      case "$slug" in
+        */*) ;;
+        *) echo "X expected the [HOST/]OWNER/REPO format, got \"$slug\"" >&2; exit 1 ;;
+      esac
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --add-topic) printf ' --add-topic %s' "$2" >> "$GH_STUB_LOG"; shift 2 ;;
+          *) shift ;;
+        esac
+      done
+      printf '\\n' >> "$GH_STUB_LOG"
+      if [ "$GH_STUB_TOPIC_FAILS" = "1" ]; then
+        echo "X Topics are not supported" >&2
+        exit 1
+      fi
+      exit 0
+    fi
+    exit 1 ;;
+esac
+exit 1
 `;
 
 describe('discoverSkillsInDirectory', () => {
@@ -101,7 +144,7 @@ describe('createCommand', () => {
   let root: string;
   let binDir: string;
   let originalPath: string | undefined;
-  let originalEnv: Record<string, string | undefined>;
+  let originalEnv: Record<string, string | undefined> = {};
 
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'kitcrate-create-'));
@@ -112,19 +155,13 @@ describe('createCommand', () => {
 
     originalPath = process.env['PATH'];
     process.env['PATH'] = `${binDir}:${originalPath ?? ''}`;
-    process.env['GH_STUB_LOG'] = join(root, 'gh.log');
-
-    originalEnv = {
-      author: process.env['GIT_AUTHOR_NAME'],
-      email: process.env['GIT_AUTHOR_EMAIL'],
-      committer: process.env['GIT_COMMITTER_NAME'],
-      committerEmail: process.env['GIT_COMMITTER_EMAIL'],
-      stubLog: process.env['GH_STUB_LOG'],
-    };
-    process.env['GIT_AUTHOR_NAME'] = 'kitcrate test';
-    process.env['GIT_AUTHOR_EMAIL'] = 'test@kitcrate.local';
-    process.env['GIT_COMMITTER_NAME'] = 'kitcrate test';
-    process.env['GIT_COMMITTER_EMAIL'] = 'test@kitcrate.local';
+    setStubEnv('GH_STUB_LOG', join(root, 'gh.log'));
+    setStubEnv('GH_STUB_REMOTE', join(root, 'gh-remote.log'));
+    setStubEnv('GH_STUB_ORGS', '');
+    setStubEnv('GIT_AUTHOR_NAME', 'kitcrate test');
+    setStubEnv('GIT_AUTHOR_EMAIL', 'test@kitcrate.local');
+    setStubEnv('GIT_COMMITTER_NAME', 'kitcrate test');
+    setStubEnv('GIT_COMMITTER_EMAIL', 'test@kitcrate.local');
 
     // Reading the real lock files scans every agent's directory on the machine,
     // which is slow and depends on what happens to be installed. A skill this
@@ -144,6 +181,15 @@ describe('createCommand', () => {
     await rm(binDir, { recursive: true, force: true });
   });
 
+  /**
+   * Set an environment variable, remembering the value `afterEach` restores.
+   * Every set goes through here, so no test can leave one behind.
+   */
+  function setStubEnv(name: string, value: string): void {
+    if (!(name in originalEnv)) originalEnv[name] = process.env[name];
+    process.env[name] = value;
+  }
+
   /** Replace the `gh` stand-in on PATH. */
   async function writeGhStub(script: string): Promise<void> {
     const ghStub = join(binDir, 'gh');
@@ -153,17 +199,37 @@ describe('createCommand', () => {
 
   /** The remote name the `gh` stand-in was asked to use. */
   async function requestedRemote(): Promise<string> {
-    return (await readFile(join(root, 'gh.log'), 'utf8')).trim();
+    return (await readFile(join(root, 'gh-remote.log'), 'utf8')).trim();
+  }
+
+  /** Every `gh` call the stand-in was asked to make, one per line. */
+  async function ghInvocations(): Promise<readonly string[]> {
+    let raw: string;
+    try {
+      raw = await readFile(join(root, 'gh.log'), 'utf8');
+    } catch {
+      return [];
+    }
+    return raw.split('\n').filter((line) => line !== '');
   }
 
   /** Run create non-interactively and capture what it printed. */
-  async function runCreate(dir: string): Promise<{ code: number; stdout: string }> {
+  async function runCreate(
+    dir: string,
+    extra: { readonly org?: string; readonly json?: boolean } = {}
+  ): Promise<{ code: number; stdout: string }> {
     const lines: string[] = [];
     vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
       lines.push(args.map(String).join(' '));
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const code = await createCommand([dir], { yes: true, json: true, debug: false, global: false });
+    const code = await createCommand([dir], {
+      yes: true,
+      json: extra.json ?? true,
+      debug: false,
+      global: false,
+      ...(extra.org !== undefined && { org: extra.org }),
+    });
     return { code, stdout: lines.join('\n') };
   }
 
@@ -358,6 +424,75 @@ describe('createCommand', () => {
     expect((JSON.parse(stdout) as { remote: string }).remote).toBe('github');
   });
 
+  it('publishes under the organization --org names', async () => {
+    await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
+
+    const { code, stdout } = await runCreate(root, { org: 'acme' });
+
+    expect(code).toBe(0);
+    const result = JSON.parse(stdout) as {
+      name: string;
+      owner: string | null;
+      organization: string | null;
+      repository: string;
+      topic: string | null;
+    };
+    expect(result.owner).toBe('acme');
+    expect(result.organization).toBe('acme');
+    expect(result.repository).toBe(`acme/${result.name}`);
+    expect(result.topic).toBe('kitcrate-collection');
+
+    // gh was asked for the organization's repository, private, and pushed, and
+    // the topic went to that same repository.
+    const calls = await ghInvocations();
+    expect(calls.join('\n')).toContain(`repo create acme/${result.name} --private --push`);
+    expect(calls.join('\n')).toContain(
+      `repo edit acme/${result.name} --add-topic kitcrate-collection`
+    );
+  });
+
+  it('names the organization in the install command it prints', async () => {
+    await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
+
+    const { code, stdout } = await runCreate(root, { org: 'acme', json: false });
+
+    expect(code).toBe(0);
+    const expected = normalizeCollectionName(basename(root));
+    expect(expected.ok).toBe(true);
+    const name = expected.ok ? expected.name : '';
+    expect(stdout).toContain('published under the "acme" organization');
+    expect(stdout).toContain(`kitcrate add github:acme/${name}`);
+  });
+
+  it('adds the collection topic to the repository it creates', async () => {
+    await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
+    const expected = normalizeCollectionName(basename(root));
+    expect(expected.ok).toBe(true);
+    const name = expected.ok ? expected.name : '';
+
+    const { code, stdout } = await runCreate(root);
+
+    expect(code).toBe(0);
+    // A repository under the user's own account is still owner/name for
+    // `gh repo edit`, which the stub's account answers as stub-user.
+    expect((await ghInvocations()).join('\n')).toContain(
+      `repo edit stub-user/${name} --add-topic kitcrate-collection`
+    );
+    expect((JSON.parse(stdout) as { repository: string }).repository).toBe(`stub-user/${name}`);
+  });
+
+  it('publishes even when gh refuses the topic', async () => {
+    await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
+    setStubEnv('GH_STUB_TOPIC_FAILS', '1');
+
+    const { code, stdout } = await runCreate(root, { json: false });
+
+    expect(code).toBe(0);
+    expect(stdout).toContain('did not add the kitcrate-collection topic');
+    const created = await ghInvocations();
+    expect(created.join('\n')).toContain('repo create');
+  });
+
   it('publishes on a retry after the first publish failed', async () => {
     await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
     await writeGhStub('#!/bin/sh\necho "X Could not reach GitHub" >&2\nexit 1\n');
@@ -432,5 +567,25 @@ describe('createCommand', () => {
     // And nothing was published.
     const remotes = await git(['remote'], root);
     expect(remotes.stdout.trim()).toBe('');
+  });
+});
+
+describe('the publish-under choices', () => {
+  it('offers the user’s own account first, then each organization', () => {
+    const options = repositoryOwnerOptions(['acme', 'other-org']);
+
+    expect(options.map((option) => option.value)).toEqual(['', 'acme', 'other-org']);
+    expect(options[0]?.label).toBe('your own account');
+    expect(options[1]?.label).toBe('acme');
+    expect(options[1]?.hint).toContain('organization');
+  });
+
+  it('offers only the user’s own account when they belong to no organization', () => {
+    expect(repositoryOwnerOptions([])).toHaveLength(1);
+  });
+
+  it('reads the empty answer as the user’s own account and a login as that organization', () => {
+    expect(ownerFromAnswer('')).toBeNull();
+    expect(ownerFromAnswer('acme')).toBe('acme');
   });
 });

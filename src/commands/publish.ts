@@ -6,6 +6,7 @@ import { parseCollectionManifest, type CollectionManifest } from '../core/manife
 import { computeManifestHash } from '../core/hash.js';
 import { chooseRemoteName } from '../core/remote.js';
 import { ensureReleaseTag } from '../core/release.js';
+import { COLLECTION_TOPIC, canPushTo, createCollectionRepository } from '../core/repositories.js';
 import { excludeCredentialFiles, scanFilesForSecrets } from '../core/secrets.js';
 import { displaySource, githubOwnerRepo } from '../core/source.js';
 import type { InstallScope } from '../core/scope.js';
@@ -23,7 +24,6 @@ import { pickSkills } from './pick-skills.js';
 import { listInstalledSkills, type ListedSkill } from '../skills/index.js';
 import {
   cloneRepo,
-  gh,
   git,
   hasCommits,
   listRemotes,
@@ -48,7 +48,7 @@ Ask which collection to publish, offer the installed skills it does not list
 yet, copy the chosen skills and any local change to its existing members into
 a temporary clone of its repository, bump the patch version, then commit, tag,
 and push. A collection you cannot push to is published to a new repository
-under your own GitHub account.
+under your own GitHub account, tagged with the kitcrate-collection topic.
 
 Arguments:
   [name]   Publish this collection without asking which one
@@ -224,6 +224,7 @@ export async function publishCommand(argv: string[], options: CommandOptions): P
       name,
       tag: `${RELEASE_TAG}${published.version}`,
       nonInteractive,
+      json,
     });
     if (!destination.ok) return 1;
 
@@ -652,11 +653,12 @@ async function push(context: {
   readonly name: string;
   readonly tag: string;
   readonly nonInteractive: boolean;
+  readonly json: boolean;
 }): Promise<Pushed> {
-  const { repoRoot, target, name, tag, nonInteractive } = context;
+  const { repoRoot, target, name, tag, nonInteractive, json } = context;
   const repo = githubOwnerRepo(target.source);
 
-  if (repo !== null && (await canPush(repo))) {
+  if (repo !== null && (await canPushTo(repo))) {
     const branch = (await git(['rev-parse', '--abbrev-ref', 'HEAD'], repoRoot)).stdout.trim();
     return pushToOrigin(repoRoot, branch, tag, repo);
   }
@@ -664,7 +666,7 @@ async function push(context: {
   // Either this user cannot push to the collection's repository, or the source
   // is not a GitHub repository at all. Either way the change goes to a new
   // repository under the user's own account, private unless they say otherwise.
-  return createRepository(repoRoot, name, nonInteractive);
+  return createRepository(repoRoot, name, nonInteractive, json);
 }
 
 /**
@@ -705,7 +707,8 @@ async function pushToOrigin(
 async function createRepository(
   repoRoot: string,
   name: string,
-  nonInteractive: boolean
+  nonInteractive: boolean,
+  json: boolean
 ): Promise<Pushed> {
   const remoteChoice = chooseRemoteName(await listRemotes(repoRoot));
   if (!remoteChoice.ok) {
@@ -719,25 +722,19 @@ async function createRepository(
     return { ok: false };
   }
 
-  const visibilityFlag = visibility === 'public' ? '--public' : '--private';
-  const created = await gh(
-    [
-      'repo',
-      'create',
-      name,
-      visibilityFlag,
-      '--source',
-      repoRoot,
-      '--remote',
-      remoteChoice.name,
-      '--push',
-    ],
-    repoRoot
-  );
-  if (created.code !== 0) {
-    const detail = created.stderr.trim() || created.stdout.trim();
-    console.error(`Failed to create GitHub repo: ${detail}`);
+  const created = await createCollectionRepository({
+    sourceDir: repoRoot,
+    name,
+    owner: null,
+    visibility,
+    remote: remoteChoice.name,
+  });
+  if (!created.ok) {
+    console.error(created.reason);
     return { ok: false };
+  }
+  if (!created.topic) {
+    say(json, `Note: gh did not add the ${COLLECTION_TOPIC} topic to ${created.repository}.`);
   }
 
   // `gh repo create --push` pushes the branch; the release tag may or may not
@@ -752,11 +749,9 @@ async function createRepository(
     );
   }
 
-  const owner = await currentUser(repoRoot);
-  const repo = owner === null ? name : `${owner}/${name}`;
   return {
     ok: true,
-    destination: { kind: 'new-repository', repo, remote: remoteChoice.name },
+    destination: { kind: 'new-repository', repo: created.repository, remote: remoteChoice.name },
   };
 }
 
@@ -772,20 +767,6 @@ async function chooseVisibility(
   });
   if (isCancel(answer)) return null;
   return answer ? 'public' : 'private';
-}
-
-/** True when this user may push to a GitHub repository. */
-async function canPush(repo: string): Promise<boolean> {
-  const result = await gh(['api', `repos/${repo}`, '--jq', '.permissions.push']);
-  if (result.code !== 0) return false;
-  return result.stdout.trim() === 'true';
-}
-
-/** The login of the GitHub user `gh` is authenticated as, or null. */
-async function currentUser(cwd: string): Promise<string | null> {
-  const result = await gh(['api', 'user', '--jq', '.login'], cwd);
-  const login = result.stdout.trim();
-  return result.code === 0 && login !== '' ? login : null;
 }
 
 /** The URL to clone a collection's source from. */

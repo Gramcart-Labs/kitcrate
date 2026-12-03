@@ -33,7 +33,9 @@ async function writeSkill(
 /**
  * A stand-in for `gh`. `api repos/<owner>/<repo>` answers the push-permission
  * probe with `$GH_CAN_PUSH`, `api user` names the logged-in account, and
- * `repo create` records the name, flags, source and remote it was asked for.
+ * `api user/orgs` answers with `$GH_STUB_ORGS`. `repo create` records the
+ * slug, flags, source and remote it was asked for, and `repo edit` records the
+ * topic it was asked to add.
  *
  * `repo create` adds the remote but does not push, so the test can tell the
  * command's own tag push from the one gh would do.
@@ -44,28 +46,51 @@ case "$1" in
   api)
     case "$2" in
       user) echo "stub-user"; exit 0 ;;
+      user/orgs) printf '%s\\n' $GH_STUB_ORGS; exit 0 ;;
       repos/*) echo "\${GH_CAN_PUSH:-false}"; exit 0 ;;
     esac
     exit 0 ;;
   repo)
     shift
-    [ "$1" = "create" ] || exit 1
+    sub="$1"
+    printf 'repo %s' "$sub" >> "$log"
     shift
-    name="$1"; shift
-    printf 'create %s' "$name" >> "$log"
-    source_dir=""
-    remote="origin"
-    while [ $# -gt 0 ]; do
-      case "$1" in
-        --source) source_dir="$2"; shift 2 ;;
-        --remote|-r) remote="$2"; shift 2 ;;
-        --private|--public) printf ' %s' "$1" >> "$log"; shift ;;
-        --push) printf ' --push' >> "$log"; shift ;;
-        *) shift ;;
+    if [ "$sub" = "create" ]; then
+      name="$1"; shift
+      printf ' %s' "$name" >> "$log"
+      source_dir=""
+      remote="origin"
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --source) source_dir="$2"; shift 2 ;;
+          --remote|-r) remote="$2"; shift 2 ;;
+          --private|--public) printf ' %s' "$1" >> "$log"; shift ;;
+          --push) printf ' --push' >> "$log"; shift ;;
+          *) shift ;;
+        esac
+      done
+      printf ' remote=%s source=%s\\n' "$remote" "$source_dir" >> "$log"
+      exit 0
+    fi
+    if [ "$sub" = "edit" ]; then
+      name="$1"; shift
+      printf ' %s' "$name" >> "$log"
+      # gh takes [HOST/]OWNER/REPO here and nothing else, so a bare repository
+      # name is refused the way the real CLI refuses it.
+      case "$name" in
+        */*) ;;
+        *) echo "X expected the [HOST/]OWNER/REPO format, got \"$name\"" >&2; exit 1 ;;
       esac
-    done
-    printf ' remote=%s source=%s\\n' "$remote" "$source_dir" >> "$log"
-    exit 0 ;;
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --add-topic) printf ' --add-topic %s' "$2" >> "$log"; shift 2 ;;
+          *) shift ;;
+        esac
+      done
+      printf '\\n' >> "$log"
+      exit 0
+    fi
+    exit 1 ;;
 esac
 exit 1
 `;
@@ -394,6 +419,10 @@ describe('publishCommand', () => {
     expect(log).toContain('remote=github');
     // The old repository is still origin.
     expect(log).not.toContain('remote=origin');
+    // The new repository is tagged as a collection, under the account that
+    // owns it: `gh repo edit` takes owner/name, and this repository is the
+    // authenticated user's own.
+    expect(log).toContain('repo edit stub-user/web-security --add-topic kitcrate-collection');
   });
 
   it('publishes to a new repository when the source is not a GitHub repository', async () => {
