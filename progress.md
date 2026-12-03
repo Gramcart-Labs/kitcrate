@@ -357,3 +357,61 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   kitcrate@0.1.3` in a clean directory installs 0.1.3, and the shipped `create --help` documents
   publishing from an existing `collection.json`. The `.npmrc` holding the token is gitignored and
   removed after the publish; the token was never stored or committed.
+
+- feat-027 (done): `kitcrate create --org` publishes a collection as an organization repository.
+  `src/core/repositories.ts` owns the GitHub side of a publish — `repositorySlug` (`owner/name`, bare
+  `name` for the user's own account, because that is what `gh repo create` reads), `parseOrganizationLogins`
+  (one login per line, blanks dropped), `repositoryOwnerOptions` (own account first, then each
+  organization), `listUserOrganizations` (`gh api user/orgs --paginate`), and
+  `createCollectionRepository` (one `gh repo create` + the topic). `src/git/index.ts` gained
+  `currentGitHubLogin`, which `publish` now also uses. `src/cli.ts` parses `--org` with its value and
+  refuses it on any command other than `create`, because `create` is the only command that creates a
+  repository and a silently-ignored flag would publish to the wrong account. Step 0 of both create
+  modes asks which account owns the repository; `--yes`, `--json`, and a non-TTY run take the user's
+  own account, and the question is skipped entirely when the user belongs to no organization.
+  Verified on the built CLI over a pty against a local bare repository with a `gh` stub: the prompt
+  listed the user's own account plus the two stub organizations, two arrow-downs chose `beta-orgs`,
+  and the run printed `published under the "beta-orgs" organization` and
+  `kitcrate add github:beta-orgs/interactive-project`, with gh asked for
+  `repo create beta-orgs/interactive-project --private --push`. `--org acme --yes --json` reported
+  `owner: acme`, `repository: acme/org-project`, and pushed `collection.json` plus the skill folders
+  at `v0.1.0`. With the stub listing no organizations the prompt was skipped and the publish went
+  under the user's own account.
+
+- feat-028 (done): every new collection repository is tagged with the `kitcrate-collection` topic.
+  `create` and `publish` both go through `createCollectionRepository` now, so a `publish` that lands
+  in a new repository is tagged as well. A topic `gh` refuses is reported and does not fail the
+  publish, because the repository exists by then. The topic appears in `create --help`, the
+  `docs/publishing-changes.md` "Every new repository is tagged as a collection" section, and
+  `AGENTS.md`'s publish tail.
+
+- `test/repositories.test.ts` (new, 10 tests) unit-tests the pure choices: login parsing, the option
+  list, the owner an answer names, and the slug. `test/create.test.ts` covers `--org`, the
+  organization in the install line, the topic being added, and a refused topic;
+  `test/publish.test.ts` asserts the new-repository path asks for the topic; `test/cli.test.ts`
+  covers both `--org` refusals. The three `gh` stubs in the suite now answer `repo edit` and
+  `gh api user/orgs`, so the topic and the organization listing are proven by the log rather than
+  mocked away. Full gate green: 247 tests, 23 files.
+
+- Two defects an independent review caught in the first cut, both fixed here:
+  - `gh repo create` reads a bare repository name as the authenticated user's own account, but
+    `gh repo edit` takes `[HOST/]OWNER/REPO` and nothing else. The first cut passed the same slug to
+    both, so the topic never landed on a repository under the user's own account — which is every
+    default-path `create` and the whole new-repository path of `publish`. `createCollectionRepository`
+    now resolves the account (the named organization, or `gh api user`) and hands the topic call the
+    full `owner/name`. The three `gh` stubs refuse a slug without a slash, the way the real CLI does,
+    and reverting the fix fails three create tests, so the guard holds.
+  - `originalEnv` in `test/create.test.ts` was keyed by labels (`stubOrgs`, `stubTopicFails`) while
+    `afterEach` restores under the key it reads, so nothing was restored and
+    `GH_STUB_TOPIC_FAILS=1` leaked into every later test. The pass only survived because the happy
+    path ran first. Keyed by the real variable names now; `--sequence.shuffle` is green.
+
+- The topic is a second thing the publish tail gained, and `create`'s JSON now reports `owner`,
+  `organization` (the chosen one, or null), `repository` (always `owner/name`) and `topic`, so the
+  install command is machine-readable instead of a `<user>` placeholder.
+
+- Docs updated for both: the `--org` row in `docs/commands.md` says the flag wins over `--yes` and
+  `--json` and that only the *question* is skipped (the first wording claimed the flag was skipped,
+  which is how a CI run would publish to the wrong account), a new "Every new repository is tagged as
+  a collection" section in `docs/publishing-changes.md`, and the `create`/`publish` rows in
+  `AGENTS.md`.
