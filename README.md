@@ -205,7 +205,7 @@ Every command accepts these global flags:
 | `--yes` | Non-interactive. On `add`: don't ask where to install. On `update`/`remove`/`publish`: go ahead. |
 | `--json` | Machine-readable output; also suppresses the spinner and colour. |
 | `--global` | `add` only: install into `~/.agents/skills` instead of the project. |
-| `--org <login>` | `create` only: publish the new repository under this GitHub organization instead of your own account. |
+| `--org <org-name>` | `create` only: publish the new repository under this GitHub organization instead of your own account. |
 | `--debug` | Include stack traces on errors. |
 | `--allow-secrets` | Accepted and ignored — secret findings never block a publish. |
 | `--help` / `-h` | Command-specific help. |

@@ -55,7 +55,7 @@ Arguments:
 Options:
   --yes     Non-interactive use: take every discovered skill, publish private
   --json    Machine-readable output
-  --org <login> Publish the repository under this GitHub organization instead of
+  --org <org-name> Publish the repository under this GitHub organization instead of
             your own account. Takes precedence over --yes and --json.
   --debug   Include stack traces on errors`;
 

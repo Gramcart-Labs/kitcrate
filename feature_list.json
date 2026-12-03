@@ -276,7 +276,7 @@
     {
       "id": "feat-027",
       "name": "kitcrate create --org",
-      "description": "kitcrate create probes gh for the organizations the user belongs to, offers them with the user's own account, and publishes the new repository under the chosen organization; --org <login> answers the question without asking",
+      "description": "kitcrate create probes gh for the organizations the user belongs to, offers them with the user's own account, and publishes the new repository under the chosen organization; --org <org-name> answers the question without asking",
       "dependencies": [
         "feat-017"
       ],

@@ -14,7 +14,7 @@ Run `kitcrate <command> --help` for the same text from the CLI.
 | `--yes` | Non-interactive. `add` installs into this project; `update`, `remove`, and `publish` proceed without asking. |
 | `--json` | Machine-readable output. Suppresses the spinner and all colour, and implies `--yes` for any prompt. |
 | `--global` | **`add` only.** Install into `~/.agents/skills` instead of the project. Other commands read the scope from the lockfile. |
-| `--org <login>` | **`create` only.** Publish the new repository under this GitHub organization instead of your own account. Refused on any other command, which publishes no new repository. |
+| `--org <org-name>` | **`create` only.** Publish the new repository under this GitHub organization instead of your own account. Refused on any other command, which publishes no new repository. |
 | `--debug` | Print a stack trace on error instead of a one-line message. |
 | `--allow-secrets` | Accepted and ignored. Secret findings never block a publish; the flag remains so older scripts keep working. |
 | `--help`, `-h` | Command-specific usage. Answered by the dispatcher, so it never reaches a command as an argument. |
@@ -187,7 +187,7 @@ npx kitcrate create --org acme                   # publish under the acme organi
 | Argument | Meaning |
 |---|---|
 | `[path]` | A directory to discover skills in, **or** a `collection.json` to publish from. A directory holding a `collection.json` is treated as a manifest. Defaults to the current directory. |
-| `--org <login>` | The organization that owns the new repository. `--org=acme` is the same flag. |
+| `--org <org-name>` | The organization that owns the new repository. `--org=acme` is the same flag. |
 
 - **The first question, in both modes, is which account owns the repository.** `gh api user/orgs`
   lists the organizations you belong to and the prompt offers them, with your own account as the
