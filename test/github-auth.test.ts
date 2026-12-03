@@ -145,6 +145,22 @@ describe('the GitHub auth commands', () => {
       expect(code).toBe(1);
       expect(stderr).toContain('could not be read');
     });
+
+    it('reports the same failure in JSON, not a clean logged-in answer', async () => {
+      // `login: null` on its own reads as "signed in, name unknown"; a run that
+      // exited 1 must not look like a success to a script reading the JSON.
+      await storeToken();
+      setEnv('GH_STUB_API_USER_FAILS', '1');
+
+      const { code, stdout } = await run(whoamiCommand, { ...OPTIONS, json: true });
+
+      expect(code).toBe(1);
+      expect(JSON.parse(stdout)).toEqual({
+        loggedIn: true,
+        login: null,
+        error: 'logged in, but the account could not be read',
+      });
+    });
   });
 
   describe('login', () => {
