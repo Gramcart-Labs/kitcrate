@@ -312,8 +312,8 @@
         "feat-014",
         "feat-027"
       ],
-      "status": "in-progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "pnpm typecheck, lint, test (303 passed, 27 files) and build pass. kitcrate create writes a README for every published collection, in the shared publish tail so discovery and manifest modes cannot drift: src/core/collection-readme.ts is a pure renderer, and create writes README.md unless the author already wrote one (then it keeps theirs, says so, and still stages it), staged explicitly beside collection.json and .gitignore \u2014 never git add . The README holds the install command at the top level exactly as the issue asks (npx kitcrate add github:<owner>/<name>@v<version>, org-aware), the members with the source each comes from (. reads \"this collection\"), the description, the install scopes, and the release tag. The description is also passed to gh repo create as --description, so it lands in the GitHub repository About. The printed install line is the same command the README holds, so a paste from either place is identical; the old <user> placeholder is gone (the owner resolves through currentGitHubLogin). Verified on the built CLI: manifest mode with --org acme printed npx kitcrate add github:acme/web-security@v1.2.0, committed README.md + collection.json + .gitignore (no skill folder, the member being a reference), and gh was asked description=Web application security review skills.; discovery mode printed github:verify-user/disc@v0.1.0 with the member listed as \"from this collection\"; an author-written README was kept verbatim and still published."
     }
   ]
 }
