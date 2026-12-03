@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile, rm, chmod } from 'fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, chmod } from 'fs/promises';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
@@ -26,8 +26,8 @@ async function writeManifest(dir: string, manifest: unknown): Promise<string> {
 
 /**
  * A stand-in for the `gh` calls `create` makes. `repo create` fails the way gh
- * does when the requested remote name is already taken, records the slug and
- * the flags it was asked for, adds the remote as the local bare repository
+ * does when the requested remote name is already taken, records the slug, the
+ * flags and the description it was asked for, adds the remote as the local bare repository
  * this suite created, and pushes the commit and the tag to it — so the
  * assertions read what the publish delivered rather than what the working tree
  * happens to hold. `repo edit` records the topic it was asked to add, and
@@ -55,6 +55,7 @@ case "$1" in
         case "$1" in
           --source) source_dir="$2"; shift 2 ;;
           --remote|-r) remote="$2"; shift 2 ;;
+          -d|--description) printf ' -d %s' "$2" >> "$GH_STUB_LOG"; shift 2 ;;
           --push|--public|--private) printf ' %s' "$1" >> "$GH_STUB_LOG"; shift ;;
           *) shift ;;
         esac
@@ -191,6 +192,39 @@ describe('createCommand from a collection.json', () => {
     return JSON.parse(shown.stdout) as Record<string, unknown>;
   }
 
+  /** The README the push delivered. */
+  async function publishedReadme(): Promise<string> {
+    const shown = await git(['show', 'HEAD:README.md'], remoteDir);
+    expect(shown.code).toBe(0);
+    return shown.stdout;
+  }
+
+  /** Every `gh` call the stand-in was asked to make, one per line. */
+  async function ghInvocations(): Promise<string> {
+    try {
+      return await readFile(join(root, 'gh.log'), 'utf8');
+    } catch {
+      return '';
+    }
+  }
+
+  /** Run create with the human output, so the printed install line can be read. */
+  async function runCreateTalking(target: string): Promise<string> {
+    const lines: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      lines.push(args.map(String).join(' '));
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const code = await createCommand([target], {
+      yes: true,
+      json: false,
+      debug: false,
+      global: false,
+    });
+    expect(code).toBe(0);
+    return lines.join('\n');
+  }
+
   it('publishes an owner/repo-only manifest with no local skills at all', async () => {
     const manifest = {
       name: 'web-security',
@@ -228,7 +262,7 @@ describe('createCommand from a collection.json', () => {
     expect(remotes.stdout.split('\n').filter(Boolean)).toEqual(['origin']);
     // The bare repository holds the commit, with nothing but the collection
     // files in it: no skill folder was staged for a reference member.
-    expect(await publishedFiles()).toEqual(['.gitignore', 'collection.json']);
+    expect(await publishedFiles()).toEqual(['.gitignore', 'README.md', 'collection.json']);
     expect(await publishedTags()).toEqual(['v1.2.0']);
     expect(await publishedManifest()).toEqual(manifest);
   });
@@ -258,6 +292,7 @@ describe('createCommand from a collection.json', () => {
     expect(await publishedFiles()).toEqual([
       '.agents/skills/xss-review/SKILL.md',
       '.gitignore',
+      'README.md',
       'collection.json',
     ]);
     // The manifest came back normalized but otherwise unchanged.
@@ -291,6 +326,7 @@ describe('createCommand from a collection.json', () => {
     expect(await publishedFiles()).toEqual([
       '.agents/skills/listed/SKILL.md',
       '.gitignore',
+      'README.md',
       'collection.json',
     ]);
   });
@@ -307,7 +343,65 @@ describe('createCommand from a collection.json', () => {
 
     expect(code).toBe(0);
     expect(await publishedTags()).toEqual(['v2.0.0']);
-    expect(await publishedFiles()).toEqual(['.gitignore', 'collection.json']);
+    expect(await publishedFiles()).toEqual(['.gitignore', 'README.md', 'collection.json']);
+  });
+
+  it('publishes a README whose install command is the one it prints', async () => {
+    await writeManifest(root, {
+      name: 'web-security',
+      version: '1.2.0',
+      description: 'Web app security review skills',
+      skills: [
+        { source: 'acme/web-security', skill: 'xss-review' },
+        { source: 'other/shared-skills', skill: 'burp-notes', ref: 'v2' },
+      ],
+    });
+
+    const printed = await runCreateTalking(root);
+
+    // The account gh reports is the one the README installs from.
+    const command = 'npx kitcrate add github:stub-user/web-security@v1.2.0';
+    expect(printed).toContain(command);
+
+    const readme = await publishedReadme();
+    const top = readme.slice(0, readme.indexOf("## What's in it")).trimEnd();
+    expect(top).toBe(
+      [
+        '# web-security',
+        '',
+        'Install this collection with one command:',
+        '',
+        '```sh',
+        command,
+        '```',
+      ].join('\n')
+    );
+    // The manifest's own members, each naming the repository it is installed
+    // from, plus the description and the release this README was written for.
+    expect(readme).toContain('- `xss-review` from acme/web-security');
+    expect(readme).toContain('- `burp-notes` from other/shared-skills');
+    expect(readme).toContain('## About');
+    expect(readme).toContain('Web app security review skills');
+    expect(readme).toContain('Version 1.2.0, released as the v1.2.0 tag.');
+
+    // The description is the repository's About, the issue's last line.
+    expect(await ghInvocations()).toContain('-d Web app security review skills');
+  });
+
+  it('keeps a README the author already wrote and still publishes it', async () => {
+    await writeFile(join(root, 'README.md'), '# my own readme\n', 'utf8');
+    await writeManifest(root, {
+      name: 'own-readme',
+      version: '1.0.0',
+      description: 'The author wrote the README',
+      skills: [{ source: 'acme/web-security', skill: 'xss-review' }],
+    });
+
+    const printed = await runCreateTalking(root);
+
+    expect(printed).toContain('Keeping the README');
+    // It is published as it stands, never rewritten by kitcrate.
+    expect(await publishedReadme()).toBe('# my own readme\n');
   });
 
   it('fails, naming the skill, when a "." member has no local folder', async () => {
@@ -375,7 +469,7 @@ describe('createCommand from a collection.json', () => {
     const { code } = await runCreate(root);
 
     expect(code).toBe(0);
-    expect(await publishedFiles()).toEqual(['.gitignore', 'collection.json']);
+    expect(await publishedFiles()).toEqual(['.gitignore', 'README.md', 'collection.json']);
   });
 
   it('still discovers skills when the directory holds no collection.json', async () => {
@@ -398,6 +492,7 @@ describe('createCommand from a collection.json', () => {
     expect(result.skills).toEqual([{ name: 'alpha', source: '.' }]);
     expect(await publishedFiles()).toEqual([
       '.gitignore',
+      'README.md',
       'collection.json',
       'skills/alpha/SKILL.md',
     ]);

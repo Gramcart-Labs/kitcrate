@@ -14,6 +14,12 @@ export interface NewCollectionRepository {
   readonly visibility: 'private' | 'public';
   /** Remote name `gh` adds, already checked against the names in use. */
   readonly remote: string;
+  /**
+   * The collection's description, which `gh` puts in the repository's About.
+   * Optional: a caller that has nothing to say about the repository leaves it
+   * out rather than publishing an empty About.
+   */
+  readonly description?: string;
 }
 
 /** A repository `gh` created, and whether it took the collection topic. */
@@ -48,9 +54,21 @@ export async function createCollectionRepository(
   const { sourceDir, name, owner, visibility, remote } = request;
   const slug = repositorySlug(owner, name);
   const visibilityFlag = visibility === 'public' ? '--public' : '--private';
+  const descriptionFlags = request.description === undefined ? [] : ['-d', request.description];
 
   const created = await gh(
-    ['repo', 'create', slug, visibilityFlag, '--source', sourceDir, '--remote', remote, '--push'],
+    [
+      'repo',
+      'create',
+      slug,
+      visibilityFlag,
+      ...descriptionFlags,
+      '--source',
+      sourceDir,
+      '--remote',
+      remote,
+      '--push',
+    ],
     sourceDir
   );
   if (created.code !== 0) {

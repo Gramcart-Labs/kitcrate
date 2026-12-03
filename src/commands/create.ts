@@ -11,6 +11,7 @@ import { ensureEnvIgnoreRules, type GitignoreStatus } from '../core/gitignore.js
 import { safeParseCollectionManifest, type CollectionManifest } from '../core/manifest.js';
 import { computeManifestHash } from '../core/hash.js';
 import { normalizeCollectionName } from '../core/name.js';
+import { collectionInstallCommand, renderCollectionReadme } from '../core/collection-readme.js';
 import { isInteractive } from '../core/terminal.js';
 import { withProgress } from './progress.js';
 import { chooseRemoteName } from '../core/remote.js';
@@ -26,6 +27,7 @@ import { discoverSkillsInDirectory, type DiscoveredSkill } from '../skills/index
 import { pickSkills } from './pick-skills.js';
 import { ensureGitHubLogin } from './login.js';
 import {
+  currentGitHubLogin,
   git,
   hasCommits,
   listCommittedFiles,
@@ -305,6 +307,41 @@ async function publishFromDiscovery(
   });
 }
 
+/** The README a collection repository opens on. Written once, beside the manifest. */
+const README_FILE = 'README.md';
+
+/** The members as the README lists them: the skill, and where it comes from. */
+function readmeMembers(manifest: CollectionManifest): readonly {
+  readonly skill: string;
+  readonly source: string;
+}[] {
+  return manifest.skills.map((member) => ({ skill: member.skill, source: member.source }));
+}
+
+/**
+ * Write the README the collection is published with.
+ *
+ * A README the author already wrote is theirs: it is still staged, so it ships
+ * with the collection, and kitcrate says so rather than silently replacing it.
+ */
+async function writeCollectionReadme(
+  sourceDir: string,
+  readme: string,
+  json: boolean
+): Promise<void> {
+  const path = join(sourceDir, README_FILE);
+
+  try {
+    await readFile(path, 'utf8');
+    say(json, `Keeping the README already written at ${path}.`);
+    return;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+
+  await writeFile(path, readme, 'utf8');
+}
+
 /** The collection being published, and everything the caller already decided. */
 interface PublishRequest {
   /** Directory holding the collection: where the files are and the commits happen. */
@@ -321,9 +358,9 @@ interface PublishRequest {
 }
 
 /**
- * The publish tail both `create` modes run: write `collection.json`, commit
- * exactly the collection's files, tag the release, create the GitHub
- * repository, and report where to install the collection from.
+ * The publish tail both `create` modes run: write `collection.json` and the
+ * README, commit exactly the collection's files, tag the release, create the
+ * GitHub repository, and report where to install the collection from.
  *
  * Both modes arrive here having chosen the members, so nothing downstream of it
  * can tell a manifest-driven publish from a discovered one — which is what
@@ -339,6 +376,22 @@ async function publishCollection(request: PublishRequest): Promise<number> {
   const manifestHash = computeManifestHash(collectionJson);
 
   await writeFile(join(sourceDir, 'collection.json'), collectionJson, 'utf8');
+
+  // The README the published repository opens on. Its install command names the
+  // account that owns the repository, so it is the organization when one was
+  // chosen and the authenticated user otherwise; `gh` reads a bare name as that
+  // same account, which is all that is left when it cannot be read.
+  const installTarget = {
+    name,
+    version,
+    owner: owner ?? (await currentGitHubLogin(sourceDir)),
+  };
+  const readme = renderCollectionReadme({
+    ...installTarget,
+    description: manifest.description,
+    skills: readmeMembers(manifest),
+  });
+  await writeCollectionReadme(sourceDir, readme, json);
 
   // Step 7. git init, then stage only what belongs in the collection.
   const initResult = await git(['init'], sourceDir);
@@ -367,7 +420,7 @@ async function publishCollection(request: PublishRequest): Promise<number> {
     return 1;
   }
 
-  await stagePaths(sourceDir, ['collection.json', '.gitignore', ...skillFolders]);
+  await stagePaths(sourceDir, ['collection.json', '.gitignore', README_FILE, ...skillFolders]);
 
   // Step 8. Publish gate: nothing credential-shaped may reach the remote.
   const excluded = await excludeCredentialFiles(sourceDir);
@@ -438,7 +491,16 @@ async function publishCollection(request: PublishRequest): Promise<number> {
   }
 
   // Step 10. Create the GitHub repository and push.
-  const created = await createCollectionRepository({ sourceDir, name, owner, visibility, remote });
+  const created = await createCollectionRepository({
+    sourceDir,
+    name,
+    owner,
+    visibility,
+    remote,
+    // The repository's About is the collection's description, the way the
+    // issue asked for it: the one sentence a reader sees before the README.
+    description: manifest.description,
+  });
   if (!created.ok) {
     console.error(created.reason);
     return 1;
@@ -487,9 +549,9 @@ async function publishCollection(request: PublishRequest): Promise<number> {
     console.log(`  excluded from publish: ${excluded.join(', ')}`);
   }
   console.log(`\nInstall with:`);
-  // gh could not name the account the repository went under.
-  const installFrom = created.owner === null ? `<user>/${name}` : created.repository;
-  console.log(`  kitcrate add github:${installFrom}`);
+  // The same command the README holds, so a paste from either place installs
+  // this release.
+  console.log(`  ${collectionInstallCommand(installTarget)}`);
 
   return 0;
 }

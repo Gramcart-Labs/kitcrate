@@ -23,9 +23,10 @@ async function writeSkill(dir: string, name: string, description: string): Promi
 /**
  * A stand-in for the `gh` calls `create` makes. `api user/orgs` answers with
  * `$GH_STUB_ORGS` and `api user` names the account, `repo create` records the
- * slug, the flags, the source and the remote it was asked for and fails the way
- * gh does when the remote name is already taken, and `repo edit` records the
- * topic it was asked to add and refuses a name gh would refuse.
+ * slug, the flags, the description, the source and the remote it was asked for
+ * and fails the way gh does when the remote name is already taken, and
+ * `repo edit` records the topic it was asked to add and refuses a name gh would
+ * refuse.
  */
 const GH_STUB = `#!/bin/sh
 case "$1" in
@@ -49,6 +50,7 @@ case "$1" in
         case "$1" in
           --source) source_dir="$2"; shift 2 ;;
           --remote|-r) remote="$2"; shift 2 ;;
+          -d|--description) printf ' -d %s' "$2" >> "$GH_STUB_LOG"; shift 2 ;;
           --push|--public|--private) printf ' %s' "$1" >> "$GH_STUB_LOG"; shift ;;
           *) shift ;;
         esac
@@ -313,7 +315,7 @@ describe('createCommand', () => {
     ]);
   });
 
-  it('commits the collection files and the skill folders', async () => {
+  it('commits the collection files, the README, and the skill folders', async () => {
     await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
 
     await runCreate(root);
@@ -322,8 +324,68 @@ describe('createCommand', () => {
     expect(tracked.stdout.split('\0').filter(Boolean).sort()).toEqual([
       '.agents/skills/alpha/SKILL.md',
       '.gitignore',
+      'README.md',
       'collection.json',
     ]);
+  });
+
+  it('writes a README whose install command is the one it prints', async () => {
+    await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
+
+    const { code, stdout } = await runCreate(root, { json: false });
+
+    expect(code).toBe(0);
+    // The collection is named after the directory, normalized, and the account
+    // is the one `gh` reports, which the stub answers as stub-user.
+    const expected = normalizeCollectionName(basename(root));
+    expect(expected.ok).toBe(true);
+    const name = expected.ok ? expected.name : '';
+    const command = `npx kitcrate add github:stub-user/${name}@v0.1.0`;
+
+    const readme = await readFile(join(root, 'README.md'), 'utf8');
+    const top = readme.slice(0, readme.indexOf("## What's in it")).trimEnd();
+    expect(top).toBe(
+      [
+        `# ${name}`,
+        '',
+        'Install this collection with one command:',
+        '',
+        '```sh',
+        command,
+        '```',
+      ].join('\n')
+    );
+    // The same command, so a paste from the terminal and a paste from the README
+    // install the same release.
+    expect(stdout).toContain(command);
+    // And both scopes are in the README, so a reader knows how to install it for
+    // one project or for the whole machine.
+    expect(readme).toContain(`${command} --global`);
+  });
+
+  it('puts the description in the GitHub repository it creates', async () => {
+    await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
+
+    const { code } = await runCreate(root, { json: false });
+
+    expect(code).toBe(0);
+    // A collection discovered non-interactively describes itself in one line.
+    expect((await ghInvocations()).join('\n')).toContain('-d Collection of 1 skill(s)');
+  });
+
+  it('keeps a README the author already wrote and still publishes it', async () => {
+    await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
+    await writeFile(join(root, 'README.md'), '# my own readme\n', 'utf8');
+
+    const { code, stdout } = await runCreate(root, { json: false });
+
+    expect(code).toBe(0);
+    expect(await readFile(join(root, 'README.md'), 'utf8')).toBe('# my own readme\n');
+    // Said out loud, so the author knows kitcrate did not write it.
+    expect(stdout).toContain('Keeping the README');
+    // And it still ships with the collection.
+    const committed = await git(['show', 'HEAD:README.md'], root);
+    expect(committed.stdout).toBe('# my own readme\n');
   });
 
   it('keeps credential files out of the commit but leaves them on disk', async () => {
@@ -473,10 +535,13 @@ describe('createCommand', () => {
     expect(result.repository).toBe(`acme/${result.name}`);
     expect(result.topic).toBe('kitcrate-collection');
 
-    // gh was asked for the organization's repository, private, and pushed, and
-    // the topic went to that same repository.
+    // gh was asked for the organization's repository, private, with the
+    // collection's description in the About, and pushed; the topic went to that
+    // same repository.
     const calls = await ghInvocations();
-    expect(calls.join('\n')).toContain(`repo create acme/${result.name} --private --push`);
+    expect(calls.join('\n')).toContain(
+      `repo create acme/${result.name} --private -d Collection of 1 skill(s) --push`
+    );
     expect(calls.join('\n')).toContain(
       `repo edit acme/${result.name} --add-topic kitcrate-collection`
     );
@@ -564,7 +629,7 @@ describe('createCommand', () => {
     expect((await runCreate(root)).code).toBe(1);
     // An untracked file changes the wording git uses to refuse an empty
     // commit, so the retry must not depend on reading that wording.
-    await writeFile(join(root, 'README.md'), 'notes\n', 'utf8');
+    await writeFile(join(root, 'notes.md'), 'notes\n', 'utf8');
 
     await writeGhStub(GH_STUB);
     const second = await runCreate(root);
@@ -572,7 +637,7 @@ describe('createCommand', () => {
     expect(second.code).toBe(0);
     // The author's own file was never swept into the collection.
     const tracked = await git(['ls-files', '-z'], root);
-    expect(tracked.stdout).not.toContain('README.md');
+    expect(tracked.stdout).not.toContain('notes.md');
   });
 
   it('moves a release tag left by an earlier create run to the commit this run made', async () => {
