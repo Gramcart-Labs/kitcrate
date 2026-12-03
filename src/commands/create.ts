@@ -11,7 +11,11 @@ import { ensureEnvIgnoreRules, type GitignoreStatus } from '../core/gitignore.js
 import { safeParseCollectionManifest, type CollectionManifest } from '../core/manifest.js';
 import { computeManifestHash } from '../core/hash.js';
 import { normalizeCollectionName } from '../core/name.js';
-import { collectionInstallCommand, renderCollectionReadme } from '../core/collection-readme.js';
+import {
+  collectionInstallCommand,
+  renderCollectionReadme,
+  type ReadmeMember,
+} from '../core/collection-readme.js';
 import { isInteractive } from '../core/terminal.js';
 import { withProgress } from './progress.js';
 import { chooseRemoteName } from '../core/remote.js';
@@ -311,10 +315,7 @@ async function publishFromDiscovery(
 const README_FILE = 'README.md';
 
 /** The members as the README lists them: the skill, and where it comes from. */
-function readmeMembers(manifest: CollectionManifest): readonly {
-  readonly skill: string;
-  readonly source: string;
-}[] {
+function readmeMembers(manifest: CollectionManifest): readonly ReadmeMember[] {
   return manifest.skills.map((member) => ({ skill: member.skill, source: member.source }));
 }
 

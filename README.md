@@ -161,7 +161,7 @@ npx kitcrate validate path/to/collection.json
 
 ### `kitcrate create [path]`
 
-Publish a brand-new collection. It discovers the skills in a directory, prompts for the collection's details, writes `collection.json` and a `.gitignore`, commits, tags `v0.1.0`, and creates the GitHub repository.
+Publish a brand-new collection. It discovers the skills in a directory, prompts for the collection's details, writes `collection.json`, a `README.md`, and a `.gitignore`, commits, tags `v0.1.0`, and creates the GitHub repository. The collection's description becomes the repository's About.
 
 ```sh
 npx kitcrate create                          # interactive
@@ -175,7 +175,8 @@ npx kitcrate create --org acme               # publish under the acme organizati
 - Prompts for name, description, and visibility (private by default; public needs explicit confirmation), then a skill picker — **space toggles, enter finalises, nothing pre-ticked**.
 - Each member's own `owner/repo` is recorded in the manifest, read from the lock file the `skills` CLI wrote when you installed the skill. A skill kitcrate can't attribute records `.` and installs from the collection itself.
 - Credential files (`.env`, `.env.*`, `.netrc`, `.npmrc`, …) are unstaged so they stay on disk but are **never pushed**; `.env.example` is publishable. Secret *findings* are reported but never block a publish.
-- Stages only `collection.json`, `.gitignore`, and the selected skill folders — never `git add .`.
+- Writes a `README.md` with the install command at the top, the skills and where each comes from, and the collection's description. A README you already wrote is kept as it stands, and still published.
+- Stages only `collection.json`, `.gitignore`, `README.md`, and the selected skill folders — never `git add .`.
 - Picks a free remote name (`origin`, else `github`) and never renames your remotes.
 - Retryable: an index that already matches HEAD skips the commit, and a `v0.1.0` tag kitcrate made moves to the new commit.
 

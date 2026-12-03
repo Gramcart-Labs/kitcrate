@@ -248,7 +248,13 @@ npx kitcrate create --org acme                   # publish under the acme organi
 - No picker — the manifest already chose. Visibility is still asked (private under `--yes`/`--json`).
 - Tags `v<manifest.version>`.
 - Writes a `.gitignore` that ignores `.env` and `.env.*` but keeps `!.env.example`.
-- Stages only `collection.json`, `.gitignore`, and the selected skill folders — never `git add .`.
+- Writes a `README.md` the repository opens on: the install command at the top (`npx kitcrate add`
+  github:<owner>/<name>@<tag>`, so it installs that release), the skills with the repository each
+  comes from, the collection's description, and the project and global scopes. A `README.md` you
+  already wrote is kept as it stands, is still staged, and kitcrate says so. The description is also
+  the new repository's About.
+- Stages only `collection.json`, `.gitignore`, `README.md`, and the selected skill folders — never
+  `git add .`.
   Refuses outright if the repository already had staged changes, since the commit takes the whole
   index.
 - Credential files are unstaged, so they stay on disk and never reach the remote. Secret findings are
