@@ -1,4 +1,4 @@
-import { execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
 
 /** Result of a git command. */
 export interface GitResult {
@@ -25,6 +25,44 @@ function run(command: string, args: readonly string[], cwd?: string): Promise<Gi
 /** Run a git command and return its result. */
 export function git(args: readonly string[], cwd?: string): Promise<GitResult> {
   return run('git', args, cwd);
+}
+
+/**
+ * Whether gh has a token for a host: from its stored login, a credential
+ * store, or GH_TOKEN.
+ *
+ * Only the exit code is read. `gh auth token` prints the token itself, so its
+ * output is sent to /dev/null rather than captured: nothing here can put a
+ * token in a log, an error message, or a variable. `gh auth status` is not used
+ * for this, because it validates the token over the network and reports an
+ * unreachable GitHub as an invalid login.
+ */
+export function hasGitHubToken(host: string, cwd?: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const child = spawn('gh', ['auth', 'token', '--hostname', host], {
+      cwd,
+      stdio: ['ignore', 'ignore', 'ignore'],
+    });
+    child.on('error', () => resolve(false));
+    child.on('close', (code) => resolve(code === 0));
+  });
+}
+
+/**
+ * Run a command with this terminal attached, for a flow that has to talk to the
+ * user itself, such as a browser login that prints a code and waits for it.
+ * Returns the exit code, and 1 when the program could not be started.
+ */
+export function runInteractive(
+  command: string,
+  args: readonly string[],
+  cwd?: string
+): Promise<number> {
+  return new Promise((resolve) => {
+    const child = spawn(command, args as string[], { cwd, stdio: 'inherit' });
+    child.on('error', () => resolve(1));
+    child.on('close', (code) => resolve(code ?? 1));
+  });
 }
 
 /** Run a GitHub CLI command and return its result. */

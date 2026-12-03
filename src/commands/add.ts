@@ -8,6 +8,7 @@ import {
 import { installMembers, MemberInstallError } from '../core/install-members.js';
 import { resolveCollection } from '../core/resolve.js';
 import { DEFAULT_SCOPE, scopeDirectory, type InstallScope } from '../core/scope.js';
+import { isInteractive } from '../core/terminal.js';
 import { listInstalledSkills, type InstalledMember } from '../skills/index.js';
 import type { CommandOptions } from '../core/options.js';
 
@@ -168,11 +169,6 @@ export async function addCommand(argv: string[], options: CommandOptions): Promi
     console.error(`Failed to add collection from "${source}": ${message}`);
     return 1;
   }
-}
-
-/** Prompting needs a real terminal on both ends; piping either one makes clack unusable. */
-function isInteractive(): boolean {
-  return process.stdin.isTTY === true && process.stdout.isTTY === true;
 }
 
 /**

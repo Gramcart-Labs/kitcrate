@@ -33,9 +33,28 @@ get it.
 |---|---|
 | `add`, `install`, `update`, `remove` | `git` |
 | `create`, `publish` | `git` and `gh` |
+| `login`, `logout`, `whoami` | `gh` |
 | `list`, `validate` | neither |
 
 `--help` works without either tool.
+
+## Signing in to GitHub
+
+`create` and `publish` talk to GitHub through `gh`, so they need an authenticated `gh`
+(or `GH_TOKEN`). When there is none they offer the login, and a run that cannot ask
+(`--yes`, `--json`, no terminal) stops with a message telling you to run `kitcrate login`.
+
+```sh
+npx kitcrate login      # browser flow; already signed in is a no-op naming the account
+npx kitcrate whoami     # the account gh acts as, exits 1 when there is none
+npx kitcrate logout     # removes the stored login, asks first (--yes skips, --json implies it)
+```
+
+The login is gh's own: it prints a one-time code, opens <https://github.com/login/device>,
+stores the token in your system credential store, and kitcrate then runs
+`gh auth setup-git` so an https push works too. kitcrate never holds or writes the token.
+`logout` removes the local login only; revoke the token at <https://github.com/settings/applications>.
+Each command supports `--json`.
 
 ## `kitcrate add <source>`
 
@@ -265,3 +284,5 @@ npx kitcrate publish web-security --yes
   gets the `kitcrate-collection` topic.
 - Nothing to publish is not a release: if no skill was added and no member changed, no version is
   raised and nothing is pushed.
+- Not signed in to GitHub? It offers the login first, and says how to sign in when it cannot ask.
+  See [Signing in to GitHub](#signing-in-to-github).

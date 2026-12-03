@@ -35,6 +35,12 @@ describe('tool preflight', () => {
     }
   });
 
+  it('needs gh for the GitHub auth commands, and git too for login', async () => {
+    expect((await checkTools('login', probeWith([]))).missing).toEqual(['git', 'gh']);
+    expect((await checkTools('logout', probeWith([]))).missing).toEqual(['gh']);
+    expect((await checkTools('whoami', probeWith([]))).missing).toEqual(['gh']);
+  });
+
   it('needs nothing for list and validate', async () => {
     for (const command of ['list', 'validate']) {
       const check = await checkTools(command, probeWith([]));

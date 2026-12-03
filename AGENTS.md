@@ -83,6 +83,9 @@ Keep the entry shape (`source`, `skill`, optional `ref`) aligned with skills.sh 
 | `kitcrate create` | Publish flow (below). `--org <org-name>` puts the new repository under that organization |
 | `kitcrate publish [name]` | Publish a change to a collection that already exists (below) |
 | `kitcrate validate [path]` | Check `collection.json` and referenced skills |
+| `kitcrate login` | Sign in through gh's browser flow, then `gh auth setup-git` |
+| `kitcrate logout` | Remove the stored GitHub login (asks first; `--yes` skips) |
+| `kitcrate whoami` | Print the GitHub account gh acts as; exits 1 when not logged in |
 
 ### Required tools
 
@@ -265,7 +268,7 @@ The remote name is reported in the JSON output and, when it is not `origin`, in 
 
 ## Security rules (non-negotiable)
 
-- Never store or log tokens. Delegate auth to `gh` (check `gh auth status`); fall back to plain `git` with existing credentials.
+- Never store or log tokens. Delegate auth to `gh` (check `gh auth status`); fall back to plain `git` with existing credentials. `kitcrate login` runs `gh auth login --web` (gh's own device flow, which prints the code and opens https://github.com/login/device) and `gh auth setup-git`, so the token lives in gh's credential store and never in kitcrate. `create` and `publish` offer that login when gh is not authenticated, and under `--yes`/`--json`/no TTY they name `kitcrate login` and stop. kitcrate does not implement its own OAuth flow: a `client_id` handed to it may not exist (issue #4's answered `Not Found` from GitHub's device-code endpoint), and a second token store would break this rule.
 - Never execute scripts from a skill during install. Show a trust prompt listing any scripts a collection's skills contain.
 - Credential files (`.env`, `.env.*`, `.netrc`, `.npmrc`, …) are excluded from the commit, never published. `.env.example` is publishable.
 - Secret findings never block a publish. The scan reports private keys and common API key patterns in the files that would be pushed, and the publish goes ahead. Only credential files are kept out of the commit, because exclusion prevents them from being published rather than stopping the publish.

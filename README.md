@@ -16,7 +16,7 @@
 
 The `skills` CLI installs individual skills but has no notion of a *collection*. kitcrate adds one: author a collection, publish it to GitHub, install the whole set into a project with one command, and keep it updated as the collection grows.
 
-Git is the backend — no server, no registry. GitHub access goes through the `gh` CLI, never a custom OAuth flow.
+Git is the backend — no server, no registry. GitHub access goes through the `gh` CLI, never a custom OAuth flow: `kitcrate login` drives gh's own browser login and kitcrate never holds the token.
 
 ```
 npx kitcrate add acme/web-security     # install a whole collection
@@ -24,6 +24,8 @@ npx kitcrate list                      # what's installed, and where each skill 
 npx kitcrate update                    # pull the latest from every collection
 npx kitcrate create                    # publish a brand-new collection
 npx kitcrate publish                   # push a change to a collection that already exists
+npx kitcrate login                     # sign in to GitHub (browser flow through gh)
+npx kitcrate whoami                    # which GitHub account gh acts as
 ```
 
 ---
@@ -176,6 +178,18 @@ npx kitcrate create --org acme               # publish under the acme organizati
 - Stages only `collection.json`, `.gitignore`, and the selected skill folders — never `git add .`.
 - Picks a free remote name (`origin`, else `github`) and never renames your remotes.
 - Retryable: an index that already matches HEAD skips the commit, and a `v0.1.0` tag kitcrate made moves to the new commit.
+
+### `kitcrate login`, `kitcrate logout`, `kitcrate whoami`
+
+GitHub sign-in for the commands that reach GitHub. `login` runs gh's browser flow (it prints a one-time code and opens <https://github.com/login/device>), then lets git use the same credentials. `logout` removes the stored login, asking first. `whoami` prints the account gh acts as.
+
+```sh
+npx kitcrate login      # already signed in? nothing happens, and the account is named
+npx kitcrate whoami     # matthew-eth724
+npx kitcrate logout     # asks before removing
+```
+
+`create` and `publish` offer the login when GitHub is not signed in, and say how to sign in when they cannot ask (`--yes`, `--json`, no terminal). The token lives in gh's own credential store; kitcrate never sees it.
 
 ### `kitcrate publish [name]`
 

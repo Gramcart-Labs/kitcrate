@@ -11,6 +11,7 @@ import { ensureEnvIgnoreRules, type GitignoreStatus } from '../core/gitignore.js
 import { safeParseCollectionManifest, type CollectionManifest } from '../core/manifest.js';
 import { computeManifestHash } from '../core/hash.js';
 import { normalizeCollectionName } from '../core/name.js';
+import { isInteractive } from '../core/terminal.js';
 import { withProgress } from './progress.js';
 import { chooseRemoteName } from '../core/remote.js';
 import { ensureReleaseTag } from '../core/release.js';
@@ -23,6 +24,7 @@ import { resolveMemberSources } from '../core/member-sources.js';
 import { githubOwnerRepo } from '../core/source.js';
 import { discoverSkillsInDirectory, type DiscoveredSkill } from '../skills/index.js';
 import { pickSkills } from './pick-skills.js';
+import { ensureGitHubLogin } from './login.js';
 import {
   git,
   hasCommits,
@@ -69,6 +71,10 @@ export async function createCommand(argv: string[], options: CommandOptions): Pr
       console.error(`Could not find ${target}.`);
       return 1;
     }
+
+    // Everything below reaches GitHub, so a missing login is offered here
+    // rather than failing inside gh later.
+    if (!(await ensureGitHubLogin('create', options))) return 1;
 
     // Step 0. Which GitHub account owns the repository: everything after it
     // publishes there.
@@ -516,11 +522,6 @@ type OwnerChoice = { readonly ok: true; readonly owner: string | null } | Cancel
 
 /** A prompt was cancelled: clack reports it with a distinct symbol rather than by throwing. */
 const MODE_EXIT_CANCELLED = 130;
-
-/** Prompting needs a real terminal on both ends; piping either one makes clack unusable. */
-function isInteractive(): boolean {
-  return process.stdin.isTTY === true && process.stdout.isTTY === true;
-}
 
 /** Whether a discovered skill sits at the root of the scanned directory. */
 function isRootPath(path: string): boolean {
