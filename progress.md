@@ -477,3 +477,16 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   is. Verified in a pty with stub `xclip` and `xdg-open` on PATH: the code
   landed in the clipboard, Enter opened https://github.com/login/device, and a
   run without any clipboard program printed the fallback message.
+
+- fix: a login ended with `Failed to create collection: Couldn't access platform
+  storage: Secret Service: unlock prompt was dismissed` when the keychain was
+  locked and its unlock prompt dismissed (or the session had no usable Secret
+  Service). The device flow had already succeeded, but the thrown native error
+  from `setPassword` aborted the whole command and the token was never stored, so
+  `whoami` then said not logged in. `resilientTokenStore` in
+  `src/core/token-store.ts` now treats any keychain failure as "use the private
+  file": reads fall back, a refused write goes to the 0600 file (and the login
+  says so), and removal tries both. If even the file refuses, the login reports
+  the reason instead of throwing. The tests had been reading this machine's real
+  keychain, where a login is stored, so `test/setup.ts` now points every suite at
+  a scratch config directory: no test touches the real login.

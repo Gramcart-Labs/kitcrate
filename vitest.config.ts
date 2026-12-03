@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     exclude: ['node_modules', 'dist'],
+    // Keeps every suite off the machine's real keychain: see test/setup.ts.
+    setupFiles: ['./test/setup.ts'],
     // The add/install/remove tests install real skills through the `skills`
     // package — including into the global scope, which links the skill into
     // every agent's directory. On a real machine a global install is genuinely
