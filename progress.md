@@ -434,8 +434,23 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   `kitcrate login` and stop. Verified on the built CLI: `whoami` printed `matthew-eth724` against
   the real gh and `login` reported already signed in; in a pty against a gh stub with no login,
   the create prompt ran the flow (device URL and one-time code shown), reported `Logged in to
-  GitHub as stub-user`, and the create carried on to publish. `test/github-auth.test.ts` (8
+  GitHub as stub-user`, and the create carried on to publish. `test/github-auth.test.ts` (18
   tests) covers whoami's three states (signed in, signed out, signed in but the account
-  unreadable), login's no-op and no-terminal paths, and logout's removal, no-op, and `--yes`
-  refusal; create and publish each gained a test that a signed-out `--yes` run creates no
-  repository.
+  unreadable), login's no-op, no-terminal, and unreadable-account paths, logout's removal,
+  no-op, declined-confirmation, and no-`--yes` refusals, and the gate's declined question;
+  create and publish each gained a test that a signed-out `--yes` run creates no repository.
+
+- An independent review of feat-029 found five defects, all fixed before the PR:
+  - `logout --json` skipped the confirmation and removed the login. `--json` now only changes
+    the output: without `--yes` a run with no terminal removes nothing and says so, and a
+    declined confirmation cancels.
+  - `login --json` could never log in (the guard returned before the flow) while a success
+    branch for the JSON output sat unreachable. `--json` implies `--yes` in this CLI, so the
+    refusal is kept and worded accurately, and the dead branch is gone.
+  - `login` claimed success when a token was configured but could not name its account (an
+    expired token, or no network). It now says so and exits 1, matching `whoami`.
+  - `login` was listed as requiring `git`, though `gh auth setup-git` is best effort. It needs
+    only `gh` now, and AGENTS.md's required-tools table lists the three new commands.
+  - The no-terminal login test passed `--yes`/`--json`, so the terminal guard was never
+    exercised. It is driven by the terminal alone now, and the consent paths are tested through
+    an injected confirmation instead of a real prompt.

@@ -47,14 +47,16 @@ get it.
 ```sh
 npx kitcrate login      # browser flow; already signed in is a no-op naming the account
 npx kitcrate whoami     # the account gh acts as, exits 1 when there is none
-npx kitcrate logout     # removes the stored login, asks first (--yes skips, --json implies it)
+npx kitcrate logout     # removes the stored login, asks first (--yes skips the question)
 ```
 
 The login is gh's own: it prints a one-time code, opens <https://github.com/login/device>,
 stores the token in your system credential store, and kitcrate then runs
 `gh auth setup-git` so an https push works too. kitcrate never holds or writes the token.
 `logout` removes the local login only; revoke the token at <https://github.com/settings/applications>.
-Each command supports `--json`.
+Each command supports `--json`, which only changes the output. Because `--json` implies `--yes`,
+it cannot run the interactive login (`kitcrate login --json` reports that no login exists and exits
+1), and it does not skip `logout`'s question: a run with no terminal and no `--yes` removes nothing.
 
 ## `kitcrate add <source>`
 

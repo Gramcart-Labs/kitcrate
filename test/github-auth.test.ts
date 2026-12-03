@@ -2,8 +2,9 @@ import { mkdtemp, writeFile, readFile, rm, chmod } from 'fs/promises';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loginCommand } from '../src/commands/login.js';
+import { ensureGitHubLogin, loginCommand } from '../src/commands/login.js';
 import { loginWithGh } from '../src/core/github-auth.js';
+import * as terminal from '../src/core/terminal.js';
 import { runInteractive } from '../src/git/index.js';
 import { logoutCommand } from '../src/commands/logout.js';
 import { whoamiCommand } from '../src/commands/whoami.js';
@@ -87,8 +88,13 @@ describe('the GitHub auth commands', () => {
   }
 
   async function run(
-    command: (argv: string[], options: CommandOptions) => Promise<number>,
-    options: CommandOptions = OPTIONS
+    command: (
+      argv: string[],
+      options: CommandOptions,
+      ask?: (message: string, initialValue: boolean) => Promise<boolean | symbol>
+    ) => Promise<number>,
+    options: CommandOptions = OPTIONS,
+    ask?: (message: string, initialValue: boolean) => Promise<boolean | symbol>
   ): Promise<{ code: number; stdout: string; stderr: string }> {
     const out: string[] = [];
     const err: string[] = [];
@@ -98,7 +104,7 @@ describe('the GitHub auth commands', () => {
     vi.spyOn(console, 'error').mockImplementation((...parts: unknown[]) => {
       err.push(parts.map(String).join(' '));
     });
-    const code = await command([], options);
+    const code = ask === undefined ? await command([], options) : await command([], options, ask);
     return { code, stdout: out.join('\n'), stderr: err.join('\n') };
   }
 
@@ -120,7 +126,7 @@ describe('the GitHub auth commands', () => {
     });
 
     it('exits 1 with a reachability message when logged in but the account cannot be read', async () => {
-      // `auth status` reads local config; `api user` needs the network.
+      // A token is configured; naming the account needs the network.
       setStubEnv('GH_STUB_API_USER_FAILS', '1');
 
       const { code, stderr } = await run(whoamiCommand, { ...OPTIONS, json: false });
@@ -143,11 +149,22 @@ describe('the GitHub auth commands', () => {
     it('refuses to start a browser flow with no terminal, and says how to sign in', async () => {
       setStubEnv('GH_STUB_LOGGED_IN', '0');
 
-      const { code, stderr } = await run(loginCommand);
+      // Neither --yes nor --json: the missing terminal is the only refusal.
+      const { code, stderr } = await run(loginCommand, { ...OPTIONS, yes: false, json: false });
 
       expect(code).toBe(1);
-      expect(stderr).toContain('needs a terminal');
+      expect(stderr).toContain('interactive');
       expect(stderr).toContain('GH_TOKEN');
+      expect(await ghLog()).not.toContain('auth login');
+    });
+
+    it('does not claim success when a token is configured but the account cannot be read', async () => {
+      setStubEnv('GH_STUB_API_USER_FAILS', '1');
+
+      const { code, stderr } = await run(loginCommand, { ...OPTIONS, json: false });
+
+      expect(code).toBe(1);
+      expect(stderr).toContain('could not be reached');
       expect(await ghLog()).not.toContain('auth login');
     });
   });
@@ -171,12 +188,88 @@ describe('the GitHub auth commands', () => {
       expect(await ghLog()).not.toContain('auth logout');
     });
 
+    it('removes nothing when the confirmation is declined', async () => {
+      vi.spyOn(terminal, 'isInteractive').mockReturnValue(true);
+      const questions: string[] = [];
+
+      const { code } = await run(
+        logoutCommand,
+        { ...OPTIONS, yes: false, json: false },
+        async (message) => {
+          questions.push(message);
+          return false;
+        }
+      );
+
+      expect(code).toBe(0);
+      expect(questions).toEqual(['Log out of GitHub as stub-user?']);
+      expect(await ghLog()).not.toContain('auth logout');
+    });
+
+    it('removes the login when the confirmation is accepted', async () => {
+      vi.spyOn(terminal, 'isInteractive').mockReturnValue(true);
+
+      const { code } = await run(
+        logoutCommand,
+        { ...OPTIONS, yes: false, json: false },
+        async () => true
+      );
+
+      expect(code).toBe(0);
+      expect((await ghLog()).trim()).toBe('auth logout --hostname github.com --user stub-user');
+    });
+
+    it('removes nothing under --json without --yes when it cannot ask', async () => {
+      const { code, stderr } = await run(logoutCommand, {
+        ...OPTIONS,
+        yes: false,
+        json: true,
+      });
+
+      expect(code).toBe(1);
+      expect(stderr).toContain('Pass --yes');
+      expect(await ghLog()).not.toContain('auth logout');
+    });
+
     it('refuses to remove the login without --yes when it cannot ask', async () => {
       const { code, stderr } = await run(logoutCommand, { ...OPTIONS, yes: false, json: false });
 
       expect(code).toBe(1);
       expect(stderr).toContain('Pass --yes');
       expect(await ghLog()).not.toContain('auth logout');
+    });
+  });
+
+  describe('the login gate', () => {
+    it('starts no login when the question is declined', async () => {
+      setStubEnv('GH_STUB_LOGGED_IN', '0');
+      vi.spyOn(terminal, 'isInteractive').mockReturnValue(true);
+
+      const allowed = await ensureGitHubLogin(
+        'create',
+        { ...OPTIONS, yes: false, json: false },
+        async () => false
+      );
+
+      expect(allowed).toBe(false);
+      expect(await ghLog()).not.toContain('auth login');
+    });
+
+    it('lets the command run when GitHub is already authenticated', async () => {
+      expect(await ensureGitHubLogin('create', OPTIONS)).toBe(true);
+    });
+
+    it('stops a run that cannot ask, and says how to sign in', async () => {
+      setStubEnv('GH_STUB_LOGGED_IN', '0');
+      const errors: string[] = [];
+      vi.spyOn(console, 'error').mockImplementation((...parts: unknown[]) => {
+        errors.push(parts.map(String).join(' '));
+      });
+
+      const allowed = await ensureGitHubLogin('create', OPTIONS);
+
+      expect(allowed).toBe(false);
+      expect(errors.join('\n')).toContain('kitcrate login');
     });
   });
 

@@ -99,6 +99,7 @@ an unknown command is reported by the dispatcher rather than as a missing tool.
 |---|---|
 | `add`, `install`, `update`, `remove` | `git` |
 | `create`, `publish` | `git` and `gh` |
+| `login`, `logout`, `whoami` | `gh` |
 | `list`, `validate` | neither |
 
 The table lives in `src/core/tools.ts` (`COMMAND_TOOLS`), and `main` in `src/cli.ts` runs the check

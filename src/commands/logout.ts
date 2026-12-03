@@ -1,4 +1,4 @@
-import { confirm, isCancel } from '@clack/prompts';
+import { isCancel } from '@clack/prompts';
 import {
   authenticatedLogin,
   isGitHubAuthenticated,
@@ -6,6 +6,7 @@ import {
   tokenFromEnvironment,
 } from '../core/github-auth.js';
 import { isInteractive } from '../core/terminal.js';
+import { askConfirm, type AskConfirm } from './login.js';
 import type { CommandOptions } from '../core/options.js';
 
 /** Usage text for `kitcrate logout`. */
@@ -14,7 +15,8 @@ export const LOGOUT_USAGE = `Usage: kitcrate logout
 Sign out of GitHub on this machine. Removes the stored login; it does not
 revoke the token on GitHub (do that at https://github.com/settings/applications).
 
-Asks before it removes anything unless --yes is given.
+Asks before it removes anything. --yes skips the question; --json only
+changes the output, so a run with no terminal and no --yes removes nothing.
 
 Options:
   --yes     Do not ask
@@ -22,7 +24,11 @@ Options:
   --debug   Include stack traces on errors`;
 
 /** Handle the `kitcrate logout` command. */
-export async function logoutCommand(_argv: string[], options: CommandOptions): Promise<number> {
+export async function logoutCommand(
+  _argv: string[],
+  options: CommandOptions,
+  ask: AskConfirm = askConfirm
+): Promise<number> {
   const cwd = process.cwd();
   const authenticated = await isGitHubAuthenticated(cwd);
   const login = authenticated ? await authenticatedLogin(cwd) : null;
@@ -33,20 +39,20 @@ export async function logoutCommand(_argv: string[], options: CommandOptions): P
     return 0;
   }
 
-  if (!options.yes && !options.json) {
+  if (!options.yes) {
     if (!isInteractive()) {
       console.error('Pass --yes to log out without a prompt.');
       return 1;
     }
-    const answer = await confirm({
-      message: login === null ? 'Log out of GitHub?' : `Log out of GitHub as ${login}?`,
-      initialValue: false,
-    });
+    const answer = await ask(
+      login === null ? 'Log out of GitHub?' : `Log out of GitHub as ${login}?`,
+      false
+    );
     if (isCancel(answer)) {
       console.log('Cancelled.');
       return 130;
     }
-    if (!answer) {
+    if (answer !== true) {
       console.log('Cancelled.');
       return 0;
     }

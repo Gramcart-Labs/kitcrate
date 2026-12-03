@@ -20,27 +20,34 @@ store. kitcrate never holds the token.
 Already signed in? Nothing happens, and the account is named.
 
 Options:
-  --json    Machine-readable output
+  --json    Machine-readable output. It implies --yes, so it cannot run the
+            interactive login
   --debug   Include stack traces on errors`;
 
-/** One line of the machine-readable answer, on success and on failure alike. */
-function reportLogin(json: boolean, loggedIn: boolean, login: string | null): void {
-  if (json) console.log(JSON.stringify({ loggedIn, login }, null, 2));
-}
+/** A yes/no question and its answer; the CLI uses clack, tests pass their own. */
+export type AskConfirm = (message: string, initialValue: boolean) => Promise<boolean | symbol>;
+
+/** The prompt the CLI actually shows. */
+export const askConfirm: AskConfirm = (message, initialValue) => confirm({ message, initialValue });
 
 /** Handle the `kitcrate login` command. */
 export async function loginCommand(_argv: string[], options: CommandOptions): Promise<number> {
   const cwd = process.cwd();
   if (await isGitHubAuthenticated(cwd)) {
     const login = await authenticatedLogin(cwd);
-    if (options.json) {
-      reportLogin(true, true, login);
-    } else if (login !== null) {
-      console.log(`Already logged in to GitHub as ${login}.`);
-    } else {
-      console.log('Already logged in to GitHub.');
+    if (login !== null) {
+      if (options.json) console.log(JSON.stringify({ loggedIn: true, login }, null, 2));
+      else console.log(`Already logged in to GitHub as ${login}.`);
+      return 0;
     }
-    return 0;
+    // A token is configured but could not be used to name its account: it may
+    // have expired, or GitHub may be unreachable. That is not a success.
+    console.error(
+      'A GitHub token is configured, but GitHub could not be reached to confirm it.\n' +
+        'It may have expired: run `gh auth login` to sign in again, or check your connection.'
+    );
+    if (options.json) console.log(JSON.stringify({ loggedIn: false, login: null }, null, 2));
+    return 1;
   }
   return (await runLogin(options)) ? 0 : 1;
 }
@@ -52,12 +59,15 @@ export async function loginCommand(_argv: string[], options: CommandOptions): Pr
  */
 export async function runLogin(options: CommandOptions): Promise<boolean> {
   const cwd = process.cwd();
+  // The flow prints a code and waits for the browser, and --json implies
+  // --yes, so neither flag can run it.
   if (options.yes || options.json || !isInteractive()) {
     console.error(
-      'A GitHub login needs a terminal: it prints a code and waits for the browser.\n' +
-        'Run `kitcrate login` from a terminal, or set GH_TOKEN to a token you already have.'
+      'GitHub login is interactive: it prints a code and waits for the browser.\n' +
+        'Run `kitcrate login` from a terminal without --yes or --json, or set GH_TOKEN ' +
+        'to a token you already have.'
     );
-    reportLogin(options.json, false, null);
+    if (options.json) console.log(JSON.stringify({ loggedIn: false, login: null }, null, 2));
     return false;
   }
 
@@ -76,7 +86,6 @@ export async function runLogin(options: CommandOptions): Promise<boolean> {
           'Unset it, then try again.'
       );
     }
-    reportLogin(options.json, false, null);
     return false;
   }
 
@@ -87,13 +96,9 @@ export async function runLogin(options: CommandOptions): Promise<boolean> {
     );
   }
 
-  if (options.json) {
-    reportLogin(true, true, result.login);
-  } else {
-    console.log(
-      result.login === null ? 'Logged in to GitHub.' : `Logged in to GitHub as ${result.login}.`
-    );
-  }
+  console.log(
+    result.login === null ? 'Logged in to GitHub.' : `Logged in to GitHub as ${result.login}.`
+  );
   return true;
 }
 
@@ -106,7 +111,8 @@ export async function runLogin(options: CommandOptions): Promise<boolean> {
  */
 export async function ensureGitHubLogin(
   command: string,
-  options: CommandOptions
+  options: CommandOptions,
+  ask: AskConfirm = askConfirm
 ): Promise<boolean> {
   if (await isGitHubAuthenticated()) return true;
 
@@ -115,11 +121,8 @@ export async function ensureGitHubLogin(
     return false;
   }
 
-  const answer = await confirm({
-    message: 'You are not logged into GitHub. Log in now?',
-    initialValue: true,
-  });
-  if (isCancel(answer) || !answer) {
+  const answer = await ask('You are not logged into GitHub. Log in now?', true);
+  if (isCancel(answer) || answer !== true) {
     console.error(notLoggedInMessage(command));
     return false;
   }

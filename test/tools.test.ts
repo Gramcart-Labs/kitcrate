@@ -35,8 +35,10 @@ describe('tool preflight', () => {
     }
   });
 
-  it('needs gh for the GitHub auth commands, and git too for login', async () => {
-    expect((await checkTools('login', probeWith([]))).missing).toEqual(['git', 'gh']);
+  it('needs gh for the GitHub auth commands', async () => {
+    // Login does not need git: `gh auth setup-git` is best effort, and a
+    // machine with gh but no git can still sign in.
+    expect((await checkTools('login', probeWith([]))).missing).toEqual(['gh']);
     expect((await checkTools('logout', probeWith([]))).missing).toEqual(['gh']);
     expect((await checkTools('whoami', probeWith([]))).missing).toEqual(['gh']);
   });
