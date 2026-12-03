@@ -9,6 +9,9 @@ import { listCommand, LIST_USAGE } from './commands/list.js';
 import { validateCommand, VALIDATE_USAGE } from './commands/validate.js';
 import { createCommand, CREATE_USAGE } from './commands/create.js';
 import { publishCommand, PUBLISH_USAGE } from './commands/publish.js';
+import { loginCommand, LOGIN_USAGE } from './commands/login.js';
+import { logoutCommand, LOGOUT_USAGE } from './commands/logout.js';
+import { whoamiCommand, WHOAMI_USAGE } from './commands/whoami.js';
 import { checkTools, missingToolsMessage } from './core/tools.js';
 import type { CommandOptions } from './core/options.js';
 
@@ -62,6 +65,21 @@ const COMMANDS: Record<string, Command> = {
     description:
       'Publish a change to a collection that already exists: add skills, bump, tag, push',
     usage: PUBLISH_USAGE,
+  },
+  login: {
+    handler: loginCommand,
+    description: 'Sign in to GitHub through gh’s browser flow',
+    usage: LOGIN_USAGE,
+  },
+  logout: {
+    handler: logoutCommand,
+    description: 'Sign out of GitHub on this machine',
+    usage: LOGOUT_USAGE,
+  },
+  whoami: {
+    handler: whoamiCommand,
+    description: 'Print the GitHub account gh acts as',
+    usage: WHOAMI_USAGE,
   },
 };
 

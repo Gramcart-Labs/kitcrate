@@ -25,6 +25,9 @@ const TOOL_PURPOSE: Record<string, Partial<Record<Tool, string>>> = {
     git: 'to clone the collection, commit the change, and push it',
     gh: 'to check where you may push, and to publish a new repository when you may not',
   },
+  login: { gh: 'to run the GitHub browser login' },
+  logout: { gh: 'to remove the stored GitHub login' },
+  whoami: { gh: 'to ask GitHub which account is signed in' },
 };
 
 /** The reason this command needs this tool, with a fallback for an undeclared one. */
@@ -49,6 +52,9 @@ const COMMAND_TOOLS: Record<string, readonly Tool[]> = {
   remove: ['git'],
   create: ['git', 'gh'],
   publish: ['git', 'gh'],
+  login: ['gh'],
+  logout: ['gh'],
+  whoami: ['gh'],
   list: [],
   validate: [],
 };

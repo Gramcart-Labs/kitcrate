@@ -415,3 +415,65 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   which is how a CI run would publish to the wrong account), a new "Every new repository is tagged as
   a collection" section in `docs/publishing-changes.md`, and the `create`/`publish` rows in
   `AGENTS.md`.
+
+- feat-029 (done): GitHub sign-in as `kitcrate login`, `logout`, and `whoami`, and a login gate in
+  `create` and `publish`. Issue #4 asked for kitcrate's own OAuth device flow, with a `client_id` and
+  a keychain. Two facts changed the design. `POST https://github.com/login/device/code` with that
+  `client_id` answers `{"error":"Not Found"}`, checked live, so the flow cannot be built or verified
+  against GitHub as written. And AGENTS.md's non-negotiable rule is "Never store or log tokens.
+  Delegate auth to gh." gh already runs the same device flow (`gh auth login --web`) and already
+  keeps the token in the system credential store, so kitcrate drives gh's login and never sees the
+  token. `src/git/index.ts` gained `runInteractive` (inherited stdio) for the browser flow, and
+  `src/core/github-auth.ts` owns every auth decision: `isGitHubAuthenticated` (from `gh auth
+  token`'s exit code, asked locally; `gh auth status` was the first cut and is wrong for this,
+  because it validates the token over the network, so an unreachable GitHub reads as "not
+  logged in" and the login offered for it cannot work offline either),
+  `authenticatedLogin`, `loginWithGh` (login, then `gh auth setup-git` so an https push works),
+  and `logoutFromGh`. `src/commands/login.ts`'s `ensureGitHubLogin` is called first by `create`
+  and `publish`: interactive runs confirm and log in, `--yes`/`--json`/no-TTY runs name
+  `kitcrate login` and stop. Verified on the built CLI: `whoami` printed `matthew-eth724` against
+  the real gh and `login` reported already signed in; in a pty against a gh stub with no login,
+  the create prompt ran the flow (device URL and one-time code shown), reported `Logged in to
+  GitHub as stub-user`, and the create carried on to publish. `test/github-auth.test.ts` (18
+  tests) covers whoami's three states (signed in, signed out, signed in but the account
+  unreadable), login's no-op, no-terminal, and unreadable-account paths, logout's removal,
+  no-op, declined-confirmation, and no-`--yes` refusals, and the gate's declined question;
+  create and publish each gained a test that a signed-out `--yes` run creates no repository.
+
+- An independent review of feat-029 found five defects, all fixed before the PR:
+  - `logout --json` skipped the confirmation and removed the login. `--json` now only changes
+    the output: without `--yes` a run with no terminal removes nothing and says so, and a
+    declined confirmation cancels.
+  - `login --json` could never log in (the guard returned before the flow) while a success
+    branch for the JSON output sat unreachable. `--json` implies `--yes` in this CLI, so the
+    refusal is kept and worded accurately, and the dead branch is gone.
+  - `login` claimed success when a token was configured but could not name its account (an
+    expired token, or no network). It now says so and exits 1, matching `whoami`.
+  - `login` was listed as requiring `git`, though `gh auth setup-git` is best effort. It needs
+    only `gh` now, and AGENTS.md's required-tools table lists the three new commands.
+  - The no-terminal login test passed `--yes`/`--json`, so the terminal guard was never
+    exercised. It is driven by the terminal alone now, and the consent paths are tested through
+    an injected confirmation instead of a real prompt.
+
+- feat-029, the login flow rebuilt as issue #4 asked. The first cut delegated to gh's login, because
+  the issue's client id (`6c30c21b...`) answers `Not Found` from GitHub's device-code endpoint. The
+  owner then supplied the App's real id, `Iv23liJCGsM2RjqQtoNq`, which works: the endpoint returns a
+  device code, a user code, and a 5-minute interval. So kitcrate now runs GitHub's device flow
+  itself (`src/core/github-oauth.ts`, zod-validated, with the pending/slow_down/expired/denied
+  handling the issue describes), stores the token in the OS keychain through `@napi-rs/keyring`
+  with a 0600 file fallback (`src/core/token-store.ts`), and hands it to gh as `GH_TOKEN` and to
+  git through a credential helper that reads it from the environment rather than argv. gh's own
+  login is still what answers when kitcrate holds no token. The AGENTS.md rule changed with it:
+  never log a token or put one on a command line, rather than never store one. Verified on the
+  built CLI in a pty: with an empty `GH_CONFIG_DIR` and no stored token, `kitcrate login` requested
+  a real device code and printed `Open https://github.com/login/device and enter the code:
+  28FD-EA4A`, then waited for the browser (Ctrl-C ended it; approving it needs a human).
+
+- The login prompt now follows gh's own flow: it prints the URL, then the code
+  on its own line, copies the code to the clipboard (wl-copy, xclip, xsel, or
+  pbcopy/clip by platform, with an honest message when none exists), and waits
+  for Enter before opening the page. The "(token in the system keychain)" suffix
+  is gone from the success line, and the token store no longer reports where it
+  is. Verified in a pty with stub `xclip` and `xdg-open` on PATH: the code
+  landed in the clipboard, Enter opened https://github.com/login/device, and a
+  run without any clipboard program printed the fallback message.

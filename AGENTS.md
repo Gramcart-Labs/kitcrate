@@ -83,6 +83,9 @@ Keep the entry shape (`source`, `skill`, optional `ref`) aligned with skills.sh 
 | `kitcrate create` | Publish flow (below). `--org <org-name>` puts the new repository under that organization |
 | `kitcrate publish [name]` | Publish a change to a collection that already exists (below) |
 | `kitcrate validate [path]` | Check `collection.json` and referenced skills |
+| `kitcrate login` | Sign in through gh's browser flow, then `gh auth setup-git` |
+| `kitcrate logout` | Remove the stored GitHub login (asks first; `--yes` skips) |
+| `kitcrate whoami` | Print the GitHub account gh acts as; exits 1 when not logged in |
 
 ### Required tools
 
@@ -96,6 +99,7 @@ an unknown command is reported by the dispatcher rather than as a missing tool.
 |---|---|
 | `add`, `install`, `update`, `remove` | `git` |
 | `create`, `publish` | `git` and `gh` |
+| `login`, `logout`, `whoami` | `gh` |
 | `list`, `validate` | neither |
 
 The table lives in `src/core/tools.ts` (`COMMAND_TOOLS`), and `main` in `src/cli.ts` runs the check
@@ -265,7 +269,8 @@ The remote name is reported in the JSON output and, when it is not `origin`, in 
 
 ## Security rules (non-negotiable)
 
-- Never store or log tokens. Delegate auth to `gh` (check `gh auth status`); fall back to plain `git` with existing credentials.
+- Never log a token, and never put one on a command line. kitcrate's own GitHub login comes from GitHub's OAuth device flow (`src/core/github-oauth.ts`, the GitHub App client id in `DEFAULT_GITHUB_CLIENT_ID`, overridable with `KITCRATE_GITHUB_CLIENT_ID`; a client id is public and there is no client secret). `kitcrate login` stores the token in the OS keychain through `@napi-rs/keyring`, or in a `0600` file under `~/.config/kitcrate` when the machine has no keychain (`src/core/token-store.ts`), and `kitcrate logout` removes it. The token reaches `gh` as `GH_TOKEN` and `git` through a credential helper that reads it from the environment, never from argv. When kitcrate holds no token, `gh`'s own login is used (check `gh auth status`), and plain `git` keeps its existing credentials. `create` and `publish` offer the login when neither exists, and under `--yes`/`--json`/no TTY they name `kitcrate login` and stop.
+- The client id in issue #4 (`6c30c21b...`) answers `Not Found` from GitHub's device-code endpoint; the App's real id is `Iv23liJCGsM2RjqQtoNq`. Do not resurrect the dead one.
 - Never execute scripts from a skill during install. Show a trust prompt listing any scripts a collection's skills contain.
 - Credential files (`.env`, `.env.*`, `.netrc`, `.npmrc`, …) are excluded from the commit, never published. `.env.example` is publishable.
 - Secret findings never block a publish. The scan reports private keys and common API key patterns in the files that would be pushed, and the publish goes ahead. Only credential files are kept out of the commit, because exclusion prevents them from being published rather than stopping the publish.

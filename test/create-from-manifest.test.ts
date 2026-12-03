@@ -35,6 +35,7 @@ async function writeManifest(dir: string, manifest: unknown): Promise<string> {
  */
 const GH_STUB = `#!/bin/sh
 case "$1" in
+  auth) exit 0 ;;
   api)
     case "$2" in
       user) echo "stub-user"; exit 0 ;;

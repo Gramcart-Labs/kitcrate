@@ -43,6 +43,7 @@ async function writeSkill(
 const GH_STUB = `#!/bin/sh
 log="$GH_STUB_LOG"
 case "$1" in
+  auth) [ "\${GH_STUB_LOGGED_IN:-1}" = "1" ] && exit 0 || exit 1 ;;
   api)
     case "$2" in
       user) echo "stub-user"; exit 0 ;;
@@ -323,6 +324,18 @@ describe('publishCommand', () => {
     const tag = await git(['--git-dir', bare, 'rev-list', '-n', '1', 'v0.1.1']);
     const head = await git(['--git-dir', bare, 'rev-parse', 'master']);
     expect(tag.stdout.trim()).toBe(head.stdout.trim());
+  });
+
+  it('refuses to publish when gh is not logged in and it cannot ask', async () => {
+    stubProjectSkills();
+    vi.stubEnv('GH_STUB_LOGGED_IN', '0');
+
+    const { code, stderr } = await runPublish(['web-security']);
+
+    expect(code).toBe(1);
+    expect(stderr).toContain('needs GitHub access');
+    // Nothing was pushed and no repository was created.
+    expect((await readFile(join(root, 'gh.log'), 'utf8')).trim()).toBe('');
   });
 
   it('never writes to the project it was run from', async () => {

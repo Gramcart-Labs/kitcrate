@@ -10,6 +10,7 @@ import { COLLECTION_TOPIC, canPushTo, createCollectionRepository } from '../core
 import { excludeCredentialFiles, scanFilesForSecrets } from '../core/secrets.js';
 import { displaySource, githubOwnerRepo } from '../core/source.js';
 import type { InstallScope } from '../core/scope.js';
+import { isInteractive } from '../core/terminal.js';
 import {
   buildPublishedManifest,
   chooseMemberParent,
@@ -21,6 +22,7 @@ import {
 import { collectPublishTargets, type PublishTarget } from '../core/publish-targets.js';
 import { withProgress } from './progress.js';
 import { pickSkills } from './pick-skills.js';
+import { ensureGitHubLogin } from './login.js';
 import { listInstalledSkills, type ListedSkill } from '../skills/index.js';
 import {
   cloneRepo,
@@ -102,6 +104,10 @@ export async function publishCommand(argv: string[], options: CommandOptions): P
   let cloneDir: string | undefined;
 
   try {
+    // Publishing reads and writes GitHub, so a missing login is offered here
+    // rather than failing inside gh later.
+    if (!(await ensureGitHubLogin('publish', options))) return 1;
+
     // 1. Which collection. Reading the global skills is the slow half, so it
     // gets a spinner.
     const targets = await withProgress(json, 'Finding collections to publish', () =>
@@ -791,11 +797,6 @@ async function readText(path: string, label: string): Promise<string> {
 /** True when an error is a file that is not there. */
 function isMissingFile(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT';
-}
-
-/** Prompting needs a real terminal on both ends; piping either one makes clack unusable. */
-function isInteractive(): boolean {
-  return process.stdin.isTTY === true && process.stdout.isTTY === true;
 }
 
 /** The collection name convention, so a manifest read from the network is checked here too. */

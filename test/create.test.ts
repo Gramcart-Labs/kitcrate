@@ -29,6 +29,7 @@ async function writeSkill(dir: string, name: string, description: string): Promi
  */
 const GH_STUB = `#!/bin/sh
 case "$1" in
+  auth) [ "\${GH_STUB_LOGGED_IN:-1}" = "1" ] && exit 0 || exit 1 ;;
   api)
     case "$2" in
       user) echo "stub-user"; exit 0 ;;
@@ -493,9 +494,23 @@ describe('createCommand', () => {
     expect(created.join('\n')).toContain('repo create');
   });
 
+  it('refuses to publish when gh is not logged in and it cannot ask', async () => {
+    await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
+    setStubEnv('GH_STUB_LOGGED_IN', '0');
+
+    const { code, stdout } = await runCreate(root, { json: false });
+
+    expect(code).toBe(1);
+    expect(stdout).toBe('');
+    // Nothing reached the remote: no repository was created.
+    expect((await ghInvocations()).join('\n')).not.toContain('repo create');
+  });
+
   it('publishes on a retry after the first publish failed', async () => {
     await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
-    await writeGhStub('#!/bin/sh\necho "X Could not reach GitHub" >&2\nexit 1\n');
+    await writeGhStub(
+      '#!/bin/sh\ncase "$1" in auth) exit 0 ;; esac\necho "X Could not reach GitHub" >&2\nexit 1\n'
+    );
 
     const first = await runCreate(root);
     expect(first.code).toBe(1);
@@ -512,7 +527,9 @@ describe('createCommand', () => {
 
   it('retries a failed publish when the repository also holds untracked files', async () => {
     await writeSkill(join(root, '.agents', 'skills', 'alpha'), 'alpha', 'The alpha skill');
-    await writeGhStub('#!/bin/sh\necho "X Could not reach GitHub" >&2\nexit 1\n');
+    await writeGhStub(
+      '#!/bin/sh\ncase "$1" in auth) exit 0 ;; esac\necho "X Could not reach GitHub" >&2\nexit 1\n'
+    );
 
     expect((await runCreate(root)).code).toBe(1);
     // An untracked file changes the wording git uses to refuse an empty

@@ -33,9 +33,34 @@ get it.
 |---|---|
 | `add`, `install`, `update`, `remove` | `git` |
 | `create`, `publish` | `git` and `gh` |
+| `login`, `logout`, `whoami` | `gh` |
 | `list`, `validate` | neither |
 
 `--help` works without either tool.
+
+## Signing in to GitHub
+
+`create` and `publish` talk to GitHub through `gh`, so they need an authenticated `gh`
+(or `GH_TOKEN`). When there is none they offer the login, and a run that cannot ask
+(`--yes`, `--json`, no terminal) stops with a message telling you to run `kitcrate login`.
+
+```sh
+npx kitcrate login      # device flow; already signed in is a no-op naming the account
+npx kitcrate whoami     # the account gh acts as, exits 1 when there is none
+npx kitcrate logout     # removes kitcrate's stored token, asks first (--yes skips)
+```
+
+The login uses GitHub's OAuth device flow with kitcrate's GitHub App client id (public; override it
+with `KITCRATE_GITHUB_CLIENT_ID`). It prints a one-time code, opens
+<https://github.com/login/device> when it can, waits for you to approve there, and stores the token
+in your system keychain via `@napi-rs/keyring`, or in a `0600` file under `~/.config/kitcrate` when the
+machine has no keychain. `gh` receives the token as `GH_TOKEN`, and git through a credential helper
+that reads it from the environment, so it never appears on a command line. `logout` removes
+kitcrate's token only, not a login `gh` keeps for itself; revoke the token at
+<https://github.com/settings/applications>.
+Each command supports `--json`, which only changes the output. Because `--json` implies `--yes`,
+it cannot run the interactive login (`kitcrate login --json` reports that no login exists and exits
+1), and it does not skip `logout`'s question: a run with no terminal and no `--yes` removes nothing.
 
 ## `kitcrate add <source>`
 
@@ -265,3 +290,5 @@ npx kitcrate publish web-security --yes
   gets the `kitcrate-collection` topic.
 - Nothing to publish is not a release: if no skill was added and no member changed, no version is
   raised and nothing is pushed.
+- Not signed in to GitHub? It offers the login first, and says how to sign in when it cannot ask.
+  See [Signing in to GitHub](#signing-in-to-github).

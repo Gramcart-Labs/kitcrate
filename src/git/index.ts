@@ -1,4 +1,4 @@
-import { execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
 
 /** Result of a git command. */
 export interface GitResult {
@@ -7,13 +7,22 @@ export interface GitResult {
   readonly code: number;
 }
 
+/** Extra environment for one command, on top of this process's. */
+type ExtraEnv = Readonly<Record<string, string>> | undefined;
+
 /** Run a command and return its result instead of throwing on failure. */
-function run(command: string, args: readonly string[], cwd?: string): Promise<GitResult> {
+function run(
+  command: string,
+  args: readonly string[],
+  cwd?: string,
+  extraEnv?: ExtraEnv
+): Promise<GitResult> {
+  const env = extraEnv === undefined ? process.env : { ...process.env, ...extraEnv };
   return new Promise((resolve) => {
     execFile(
       command,
       args as string[],
-      { cwd, encoding: 'utf8', maxBuffer: 1024 * 1024 },
+      { cwd, env, encoding: 'utf8', maxBuffer: 1024 * 1024 },
       (error, stdout, stderr) => {
         const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 1;
         resolve({ stdout: stdout ?? '', stderr: stderr ?? '', code });
@@ -22,14 +31,76 @@ function run(command: string, args: readonly string[], cwd?: string): Promise<Gi
   });
 }
 
-/** Run a git command and return its result. */
-export function git(args: readonly string[], cwd?: string): Promise<GitResult> {
-  return run('git', args, cwd);
+/**
+ * The GitHub token kitcrate's own commands run with, set once per process by
+ * `configureGitHubAuth`. It is either the environment's or the stored login.
+ */
+let githubToken: string | undefined;
+
+/** Give every gh and git call this process makes the same GitHub token. */
+export function configureGitHubAuth(token: string | undefined): void {
+  githubToken = token;
 }
 
-/** Run a GitHub CLI command and return its result. */
+/** The token the commands run with, for the code that reports it. */
+export function githubAuthToken(): string | undefined {
+  return githubToken;
+}
+
+/**
+ * The git credential helper, used only while kitcrate holds a token: an https
+ * push then has a credential without writing one into git's config. The token
+ * travels in the environment, never on the command line, so it cannot show up
+ * in a process listing.
+ */
+const CREDENTIAL_HELPER =
+  '!f() { test "$1" = get && printf "username=x-access-token\\npassword=%s\\n" "$KITCRATE_GITHUB_TOKEN"; }; f';
+
+/** The `-c` arguments that add the credential helper, before the subcommand. */
+function authArgs(): string[] {
+  return githubToken === undefined
+    ? []
+    : ['-c', `credential.https://github.com.helper=${CREDENTIAL_HELPER}`];
+}
+
+/** Run a git command and return its result. */
+export function git(args: readonly string[], cwd?: string): Promise<GitResult> {
+  return run(
+    'git',
+    [...authArgs(), ...args],
+    cwd,
+    githubToken === undefined ? undefined : { KITCRATE_GITHUB_TOKEN: githubToken }
+  );
+}
+
+/**
+ * Whether gh has a token for a host: from its stored login, a credential
+ * store, or GH_TOKEN.
+ *
+ * Only the exit code is read. `gh auth token` prints the token itself, so its
+ * output is sent to /dev/null rather than captured: nothing here can put a
+ * token in a log, an error message, or a variable. `gh auth status` is not used
+ * for this, because it validates the token over the network and reports an
+ * unreachable GitHub as an invalid login.
+ */
+export function hasGitHubToken(host: string, cwd?: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const child = spawn('gh', ['auth', 'token', '--hostname', host], {
+      cwd,
+      env: githubToken === undefined ? process.env : { ...process.env, GH_TOKEN: githubToken },
+      stdio: ['ignore', 'ignore', 'ignore'],
+    });
+    child.on('error', () => resolve(false));
+    child.on('close', (code) => resolve(code === 0));
+  });
+}
+
+/**
+ * Run a GitHub CLI command and return its result. When kitcrate holds a GitHub
+ * token, gh sees it as GH_TOKEN, so the command acts as that account.
+ */
 export function gh(args: readonly string[], cwd?: string): Promise<GitResult> {
-  return run('gh', args, cwd);
+  return run('gh', args, cwd, githubToken === undefined ? undefined : { GH_TOKEN: githubToken });
 }
 
 /** The login of the GitHub account `gh` is authenticated as, or null when it cannot be read. */
