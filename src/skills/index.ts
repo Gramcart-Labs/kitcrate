@@ -13,6 +13,10 @@ import {
   type SkillSource,
   type SourceType,
 } from 'skills';
+import { stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { cachedJson } from '../core/disk-cache.js';
 import type { InstallScope } from '../core/scope.js';
 
 /** A skill discovered in a collection source. */
@@ -246,15 +250,19 @@ export interface ListInstalledOptions extends AdapterOptions {
   readonly scope?: 'project' | 'global' | 'all';
 }
 
-/** List installed skills with source provenance from the lock file. */
-export async function listInstalledSkills(
-  options: ListInstalledOptions = {}
+/** The scope a listing reads. */
+type ListScope = NonNullable<ListInstalledOptions['scope']>;
+
+/** Read the installed skills, straight from the `skills` package. */
+async function readInstalledSkills(
+  scope: ListScope,
+  options: ListInstalledOptions
 ): Promise<readonly ListedSkill[]> {
   const result = await listSkills({
     cwd: options.cwd,
     signal: options.signal,
     onWarning: options.onWarning,
-    scope: options.scope ?? 'all',
+    scope,
   } as SkillsListOptions);
 
   return result.skills.map((s) => ({
@@ -266,6 +274,77 @@ export async function listInstalledSkills(
     agentNames: s.agents.map(agentDisplayName),
     ...(s.source !== undefined && { source: s.source }),
   }));
+}
+
+/**
+ * List installed skills with source provenance from the lock file.
+ *
+ * A listing that includes the global scope is cached: the `skills` package
+ * hashes every skill once per agent that holds it, which is minutes on a machine
+ * with a few hundred skills (`~150 s` for 265 skills across 79 agents here). A
+ * project-only listing is cheap and always read fresh, so the fast path never
+ * pays for a cache or risks staleness.
+ */
+export async function listInstalledSkills(
+  options: ListInstalledOptions = {}
+): Promise<readonly ListedSkill[]> {
+  const scope = options.scope ?? 'all';
+  if (scope === 'project') return readInstalledSkills(scope, options);
+
+  const cwd = options.cwd ?? process.cwd();
+  return cachedJson({
+    key: `global-skills-${cwd}`,
+    fingerprint: () => globalListingFingerprint(cwd, scope),
+    load: () => readInstalledSkills(scope, options),
+  });
+}
+
+/**
+ * A cheap description of everything a global listing depends on: the lock files
+ * the `skills` package reads, and the modification time of every agent's skills
+ * directory. Moving a skill in or out of any of them changes this, which is the
+ * change the listing would report.
+ *
+ * A file whose *contents* change without its directory changing (an edited
+ * `SKILL.md`, say) is caught by the cache's lifetime instead, not here.
+ */
+async function globalListingFingerprint(cwd: string, scope: ListScope): Promise<string> {
+  const paths = new Set<string>();
+
+  // The `skills` lock files: the project's, and the global one under either
+  // location the package uses.
+  if (scope !== 'global') paths.add(join(cwd, 'skills-lock.json'));
+  const state = process.env['XDG_STATE_HOME'] ?? join(homedir(), '.agents');
+  paths.add(join(state, 'skills', '.skill-lock.json'));
+  paths.add(join(homedir(), '.agents', '.skill-lock.json'));
+
+  if (scope !== 'global') paths.add(join(cwd, '.agents', 'skills'));
+
+  // Every agent's global skills directory, which is where the skills live.
+  for (const agent of getSupportedAgents()) {
+    if (agent.globalSkillsDir !== null) paths.add(agent.globalSkillsDir);
+  }
+  if (scope !== 'global') {
+    for (const agent of getSupportedAgents()) {
+      paths.add(join(cwd, agent.projectSkillsDir));
+    }
+  }
+
+  return fingerprintPaths([...paths].sort());
+}
+
+/** `path:mtime:size` for each path, with a missing path marked as such. */
+async function fingerprintPaths(paths: readonly string[]): Promise<string> {
+  const parts: string[] = [];
+  for (const path of paths) {
+    try {
+      const info = await stat(path);
+      parts.push(`${path}:${Math.round(info.mtimeMs)}:${info.size}`);
+    } catch {
+      parts.push(`${path}:-`);
+    }
+  }
+  return parts.join('|');
 }
 
 /**

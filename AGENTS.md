@@ -134,6 +134,24 @@ ref. The collection's own source is passed to the installer in its normalized fo
 ref the user wrote after it, because the `skills` package reads a trailing `@name` as a skill
 filter: `owner/repo@v1` would look for a skill called `v1`.
 
+### Caching the global listing
+
+Listing the **global** scope is the slowest thing kitcrate does: the `skills` package hashes every
+skill once for every agent that holds it, which is minutes on a machine with a few hundred skills
+(measured: ~150 s for 265 skills across 79 agents). Nothing in kitcrate can make that scan cheap —
+reimplementing it is out of bounds — so the answer is cached, in `src/core/disk-cache.ts`.
+
+- The cache lives under `$XDG_CACHE_HOME/kitcrate`, else `~/.cache/kitcrate`.
+- An entry is used only while its **fingerprint** matches: the `skills` lock files and the
+  modification time and size of every agent's skills directory. Moving a skill in or out of any of
+  them changes the fingerprint, so the cache cannot answer for a scope that has changed.
+- An entry also expires after a lifetime (5 minutes) even when nothing appears to have changed, which
+  is what catches an edit that does not touch a directory — a rewritten `SKILL.md`, say.
+- `KITCRATE_NO_CACHE=1` bypasses it; `KITCRATE_CACHE_TTL_MS` sets the lifetime.
+- A **project-only** listing is never cached: it is already fast, and the fast path should not carry
+  staleness. `test/setup.ts` points every suite at a scratch cache directory, so no test reads or
+  writes the real one.
+
 ### The listing
 
 `kitcrate list` is a listing of skills, not of collections. One entry per (collection, skill)
