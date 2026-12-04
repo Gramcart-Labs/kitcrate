@@ -1,5 +1,5 @@
 {
-  "": "https://mintlify.com/docs.json",
+  "$schema": "https://mintlify.com/docs.json",
   "name": "kitcrate",
   "description": "Collections of agent skills: publish, install, update, and remove them from git repositories.",
   "theme": "mint",
