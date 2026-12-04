@@ -297,7 +297,7 @@ pnpm install
 pnpm typecheck     # tsc --noEmit for src and test
 pnpm lint          # prettier --check
 pnpm test          # vitest
-pnpm build         # tsc -> dist/
+pnpm build         # tsc --noEmit, then esbuild bundles dist/ (code-split)
 ```
 
 `./init.sh` runs typecheck, lint, and tests in one pass. Tests are unit tests for the core modules plus integration tests that use local bare git repositories as fake remotes and a `gh` stub on `PATH` — they never hit the network or GitHub.

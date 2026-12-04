@@ -289,6 +289,8 @@ TypeScript, strict mode, Node 20+, pnpm. Distributed on npm as `kitcrate` (binar
 ```
 src/
   cli.ts          # entry and command dispatch (each command loads on demand)
+                  # built with esbuild --splitting: one chunk per command, so a
+                  # command only parses what it runs. `pnpm build` typechecks first.
   commands/       # add, install, update, remove, list, create, validate
   core/
     manifest.ts   # collection.json schema (zod)
