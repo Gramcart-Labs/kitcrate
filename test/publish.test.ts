@@ -623,6 +623,30 @@ describe('publishCommand', () => {
     expect(origAfter).toBe(origBefore);
   });
 
+  it('adds nothing from the global scope when it cannot ask', async () => {
+    // Under --json/--yes every offered candidate is taken, so offering the whole
+    // global scope would silently add every skill installed on the machine.
+    const skills = join(projectDir, '.agents', 'skills');
+    // alpha must match the collection, so there is nothing changed and nothing new.
+    await rm(join(skills, 'alpha'), { recursive: true, force: true });
+    await writeSkill(join(skills, 'alpha'), 'alpha');
+    await rm(join(skills, 'gamma'), { recursive: true, force: true });
+    vi.spyOn(adapter, 'listInstalledSkills').mockImplementation(async (options = {}) => {
+      if (options.scope === 'global') {
+        return [installedIn('global', 'zeta', join(root, 'home', 'g', 'zeta'))];
+      }
+      return [installedIn('project', 'alpha', join(skills, 'alpha'))];
+    });
+    await writeSkill(join(root, 'home', 'g', 'zeta'), 'zeta');
+
+    const { code, stdout, stderr } = await runPublish(['web-security']);
+
+    expect(code, stderr).toBe(0);
+    const result = JSON.parse(stdout) as { published: boolean; added: unknown[] };
+    expect(result.added).toEqual([]);
+    expect(result.published).toBe(false);
+  });
+
   it('refuses a name that is not an installed collection', async () => {
     stubProjectSkills();
 

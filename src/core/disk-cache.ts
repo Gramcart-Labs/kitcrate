@@ -5,8 +5,17 @@ import { dirname, join } from 'node:path';
 /** The cache format. A payload written by another version is ignored, not read. */
 const CACHE_VERSION = 1;
 
-/** How long a cached answer is trusted even when nothing appears to have changed. */
-export const DEFAULT_TTL_MS = 5 * 60 * 1000;
+/**
+ * How long a cached answer is trusted even when nothing appears to have changed.
+ *
+ * The fingerprint, not this, is the guard that matters: adding or removing a
+ * skill changes it and invalidates immediately. The lifetime only bounds how
+ * long an edit that touches no directory (a rewritten `SKILL.md`) can go
+ * unnoticed, and while it is short the slow path returns every few minutes —
+ * which reads as the command being randomly slow. An hour keeps that rare while
+ * still refreshing on its own.
+ */
+export const DEFAULT_TTL_MS = 60 * 60 * 1000;
 
 /** What a cached payload looks like on disk. */
 interface CacheEnvelope {

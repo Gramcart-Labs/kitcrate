@@ -297,3 +297,35 @@ export async function copySkillFolder(localDir: string, repoDir: string): Promis
   }
   return copied;
 }
+
+/** A skill installed somewhere, with the folder it can be copied from. */
+export interface InstalledCandidate {
+  readonly name: string;
+  readonly path?: string;
+}
+
+/**
+ * The globally installed skills a collection could add: everything whose name it
+ * does not already carry, and that has a folder to copy from.
+ *
+ * A member that also happens to be installed globally is still a member, so it is
+ * excluded here rather than offered again. One entry per name, sorted, so the
+ * picker does not show the same skill twice when two agents hold a copy.
+ */
+export function newGlobalCandidates(
+  installed: readonly InstalledCandidate[],
+  members: readonly string[]
+): readonly { readonly name: string; readonly path: string }[] {
+  const taken = new Set(members);
+  const seen = new Set<string>();
+  const candidates: { name: string; path: string }[] = [];
+
+  for (const skill of installed) {
+    if (taken.has(skill.name) || seen.has(skill.name)) continue;
+    if (skill.path === undefined) continue;
+    seen.add(skill.name);
+    candidates.push({ name: skill.name, path: skill.path });
+  }
+
+  return candidates.sort((a, b) => a.name.localeCompare(b.name));
+}

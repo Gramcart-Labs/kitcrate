@@ -11,6 +11,7 @@ import {
   diffSkillFolders,
   findMemberFolders,
   isCopyableFile,
+  newGlobalCandidates,
   type CollectionMember,
 } from '../src/core/publish-plan.js';
 
@@ -321,5 +322,36 @@ describe('publish helpers', () => {
       expect(isCopyableFile('.env.example')).toBe(true);
       expect(isCopyableFile('SKILL.md')).toBe(true);
     });
+  });
+});
+
+describe('newGlobalCandidates', () => {
+  const installed = [
+    { name: 'zeta', path: '/home/u/.agents/skills/zeta' },
+    { name: 'alpha', path: '/home/u/.agents/skills/alpha' },
+    { name: 'zeta', path: '/home/u/.claude/skills/zeta' },
+    { name: 'nofolder' },
+  ];
+
+  it('offers the installed skills the collection does not carry', () => {
+    expect(newGlobalCandidates(installed, ['alpha']).map((c) => c.name)).toEqual(['zeta']);
+  });
+
+  it('never offers a skill the collection already carries', () => {
+    expect(newGlobalCandidates(installed, ['alpha', 'zeta'])).toEqual([]);
+  });
+
+  it('lists a skill once even when several agents hold it', () => {
+    const offered = newGlobalCandidates(installed, []);
+    expect(offered.filter((c) => c.name === 'zeta')).toHaveLength(1);
+  });
+
+  it('leaves out a skill with no folder to copy', () => {
+    expect(newGlobalCandidates(installed, []).map((c) => c.name)).not.toContain('nofolder');
+  });
+
+  it('sorts by name', () => {
+    const names = newGlobalCandidates(installed, []).map((c) => c.name);
+    expect(names).toEqual([...names].sort());
   });
 });

@@ -139,8 +139,7 @@ what it would delete and exits 1. See [Ownership](concepts.md#ownership).
 
 ## `kitcrate list`
 
-One entry per installed (collection, skill) pair: the skill and its path, the agents it is installed
-for, the collection that brought it, and the skill's own source.
+One block per installed collection, with the skills it brought beneath it and the agents they reach.
 
 ```sh
 npx kitcrate list
@@ -148,19 +147,24 @@ npx kitcrate list --json
 ```
 
 ```
-account-activity ~/my-project/.agents/skills/account-activity
+design-stack (acme/design-stack)
 
-Agents: Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode +2 more
+Skills:
+- mobile-design
+- ui-pro-max
+- frontend-magic (from acme/frontend)
 
-Collection: acme/web-security
-
-Source: aave/skills
+Agents: Claude Code, Codex, fx, Gemini CLI, GitHub Copilot +2 more
 ```
 
-- The path is abbreviated with `~` for the home directory.
-- The agents line shows five display names, then `+N more`.
-- `Collection:` and `Source:` render a GitHub source as `owner/repo`. A local path or another
-  host's URL is shown as it is rather than guessed at. The JSON keeps the raw source.
+- The collection's name leads, and its source sits beside it in a different colour. A GitHub source
+  is shown as `owner/repo`; a local path or another host's URL is shown as it is rather than guessed
+  at. The JSON keeps the raw source.
+- A skill's own repository appears in parentheses only when it differs from the collection's, which is
+  the case the heading cannot tell you. `(preexisting)` marks a skill that was already installed when
+  the collection was added, and `(not installed)` one the lockfile records but disk does not have.
+- The agents line shows five display names, then `+N more`, and is per collection rather than per
+  skill.
 - Coloured on a terminal, plain when piped. A loading spinner appears only if the wait outlasts
   300 ms, and never under `--json` or off a terminal.
 - Reads only the scopes your collections use: the global scope is the expensive half, and a

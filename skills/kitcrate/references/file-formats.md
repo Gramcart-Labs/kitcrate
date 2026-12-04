@@ -95,7 +95,7 @@ No stack trace is printed for `1` unless `--debug`.
 | `XDG_CACHE_HOME` | Where the cached global skill listing lives, under `kitcrate/` |
 | `XDG_STATE_HOME` | Where the global `skills` lock file lives, under `skills/` |
 | `KITCRATE_NO_CACHE=1` | Skip the listing cache entirely |
-| `KITCRATE_CACHE_TTL_MS` | How long a cached listing is trusted (default 300000) |
+| `KITCRATE_CACHE_TTL_MS` | How long a cached listing is trusted (default 3600000) |
 | `KITCRATE_GITHUB_CLIENT_ID` | Override the GitHub OAuth app id used by `login` |
 
 There is no token environment variable kitcrate looks for beyond `GH_TOKEN` / `GITHUB_TOKEN`, which

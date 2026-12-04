@@ -165,8 +165,9 @@ reimplementing it is out of bounds — so the answer is cached, in `src/core/dis
 - An entry is used only while its **fingerprint** matches: the `skills` lock files and the
   modification time and size of every agent's skills directory. Moving a skill in or out of any of
   them changes the fingerprint, so the cache cannot answer for a scope that has changed.
-- An entry also expires after a lifetime (5 minutes) even when nothing appears to have changed, which
-  is what catches an edit that does not touch a directory — a rewritten `SKILL.md`, say.
+- An entry also expires after a lifetime (1 hour) even when nothing appears to have changed, which
+  is what catches an edit that does not touch a directory — a rewritten `SKILL.md`, say. A short
+  lifetime made the slow path return every few minutes, which reads as random lag.
 - `KITCRATE_NO_CACHE=1` bypasses it; `KITCRATE_CACHE_TTL_MS` sets the lifetime.
 - A **project-only** listing is never cached: it is already fast, and the fast path should not carry
   staleness. `test/setup.ts` points every suite at a scratch cache directory, so no test reads or
@@ -174,14 +175,30 @@ reimplementing it is out of bounds — so the answer is cached, in `src/core/dis
 
 ### The listing
 
-`kitcrate list` is a listing of skills, not of collections. One entry per (collection, skill)
-pair, and each entry names four things: the skill and where it is installed, the agents it is
-installed for, the collection that brought it, and the source the skill itself came from.
+`kitcrate list` is a listing of **collections**, each with the skills it brought and the agents they
+reach:
 
-- The collection's `ref`, `commit`, `manifestHash`, and `only` stay out of the human output.
-  They stay in the JSON, which is the machine-readable view.
-- The `Collection:` and `Source:` lines show a GitHub source as `owner/repo`. A local path or
-  another host's URL is shown as it is, rather than guessed at. The JSON keeps the raw source.
+```
+design-stack (acme/design-stack)
+
+Skills:
+- mobile-design
+- ui-pro-max
+- frontend-magic (from acme/frontend)
+
+Agents: Claude Code, Codex, fx, Gemini CLI, GitHub Copilot +2 more
+```
+
+- The collection's name leads and its source sits beside it, set apart in colour, shown as
+  `owner/repo` for a GitHub source. A local path or another host's URL is shown as it is, rather than
+  guessed at.
+- A skill is named under `Skills:`. Its own repository is named in parentheses only when it differs
+  from the collection's — that is the case a reader cannot infer from the heading — and a skill that
+  predates the collection or is missing from disk says so there too.
+- Agents are listed once per collection, in first-seen order, five names then `+N more`.
+- The collection's `ref`, `commit`, `manifestHash`, and `only` stay out of the human output. They stay
+  in the JSON, which is the machine-readable view and still lists one row per skill, under the
+  collection that brought it.
 - An installed skill is matched by name **and** scope. The adapter lists both scopes, so a
   global skill that shares a name with a project member would otherwise lend its path and
   source to a copy the collection never installed.

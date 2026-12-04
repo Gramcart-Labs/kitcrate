@@ -135,19 +135,21 @@ npx kitcrate remove web-security
 
 ### `kitcrate list`
 
-One entry per installed (collection, skill) pair: the skill and where it is installed, the agents it is installed for, the collection that brought it, and the skill's own source.
+One block per installed collection, with the skills it brought and the agents they reach:
 
 ```
-account-activity ~/abc/.agents/skills/account-activity
+design-stack (acme/design-stack)
+
+Skills:
+- mobile-design
+- ui-pro-max
+- frontend-magic (from acme/frontend)
 
 Agents: Claude Code, Codex, fx, Gemini CLI, GitHub Copilot +2 more
-
-Collection: matt711/mywebskills
-
-Source: acme/webtools
 ```
 
-- `Collection:` and `Source:` are shown as `owner/repo`. `Source` is the skill's **original** repository, read from the `skills` lock file — not the collection's.
+- The collection's name leads, with its source beside it in colour, shown as `owner/repo`.
+- A skill names its own repository only when that differs from the collection's — the case the heading cannot tell you.
 - Coloured on a terminal, plain when piped. `--json` gives a machine-readable view with the raw sources.
 
 ### `kitcrate validate [path]`

@@ -334,6 +334,27 @@
       ],
       "status": "done",
       "evidence": "Measured at every step, keeping only what won. Baseline: --help 270 ms, list 300 ms, whoami 745 ms, empty node ~50 ms. Three changes: (1) commands load on demand instead of all eleven at startup, so --help and the GitHub-only commands stop loading the skills package; (2) whoami and the create/publish login gate made two gh spawns (gh auth token ~350 ms, then gh api user ~400 ms) and probed the keyring twice - readAccount now answers both facts from one gh api user, falling back to the token check only on failure, and the token store is created once per process; (3) the tool preflight spawned `<tool> --version` (gh costs ~95 ms) and now resolves the executable on PATH with fs.access. Finally the build bundles with esbuild and code splitting: per-command chunks load faster than resolving the skills package module graph, while a plain single-file bundle was rejected because it made --help slower (65 -> 125 ms). Results: --help ~55 ms, list ~160 ms (was 300), validate ~160 ms, whoami ~520 ms (was 745); node floor is ~50 ms. Tarball dropped from 167 files to 30. Verified: all eleven --help paths, the entry guard through a symlink, list/whoami from a packed-and-installed copy, and the preflight still refusing when gh is genuinely absent. Suite green at 312 tests. 20x remains unreachable: 300 ms to 15 ms is below an empty node process."
+    },
+    {
+      "id": "feat-033",
+      "name": "list shows collections, with their skills beneath",
+      "description": "The human listing was one block per (collection, skill) pair, so a collection of ten skills read as ten unrelated entries that each repeated the collection. It now renders one block per collection: the name and its source lead, the skills it brought follow under Skills:, and one Agents line per collection. A skill names its own repository only when it differs from the collection, and marks itself preexisting or not installed. The JSON keeps its one-row-per-skill view.",
+      "dependencies": [
+        "feat-019"
+      ],
+      "status": "done",
+      "evidence": "Rendered on a terminal through a pty: design-stack (acme/design-stack) / Skills: / - alpha / - beta (from other/ui) / Agents: none, with the source in cyan and the name bold. groupByCollection is pure and unit-tested; 13 listing tests and the add suite updated to the new shape; 340 tests pass."
+    },
+    {
+      "id": "feat-034",
+      "name": "publish names the collection it is finding, and falls back to global skills",
+      "description": "The progress line said \"Finding collections to publish\" even when a collection was named; it now names it, with the name set apart in colour. And when the collection's own scope has nothing new to offer, publish offers the globally installed skills instead \u2014 never one the collection already carries, wherever it was found. Only when a person can choose: under --yes/--json every offered candidate is taken, so offering the whole global scope would silently add every skill on the machine.",
+      "dependencies": [
+        "feat-021",
+        "feat-031"
+      ],
+      "status": "done",
+      "evidence": "findingMessage is a pure, tested helper (names the collection; plain off a terminal). newGlobalCandidates is pure and tested: excludes members, lists a skill once when several agents hold it, drops one with no folder, sorts. The non-interactive path is covered by a test asserting nothing is added from global under --json. 340 tests pass."
     }
   ]
 }

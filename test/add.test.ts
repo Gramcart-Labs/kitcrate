@@ -252,9 +252,10 @@ describe('install scope', () => {
 
     const human = await capture(project, () => listCommand([], options()));
     expect(human.result).toBe(0);
-    // The human output names the skill and the collection, not the scope line.
-    expect(human.log).toContain('alpha');
-    expect(human.log).toContain(`Collection: ${collection}`);
+    // The human output leads with the collection and its source, then its skills.
+    expect(human.log).toContain('probe-collection');
+    expect(human.log).toContain(`(${collection})`);
+    expect(human.log).toContain('- alpha');
     expect(human.log).not.toContain('scope:');
 
     const machine = await capture(project, () => listCommand([], options({ json: true })));

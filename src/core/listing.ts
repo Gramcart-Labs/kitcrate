@@ -55,9 +55,6 @@ export function abbreviateHome(path: string, home: string = homedir()): string {
   return path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
 }
 
-/** Where a skill's own source is unknown, say so instead of printing nothing. */
-const UNKNOWN_SOURCE = 'not recorded in skills-lock.json';
-
 /**
  * Pair every collection's member skills with the installed copy of that skill,
  * in collection order then skill order. A locked skill that is not installed
@@ -101,58 +98,110 @@ const plain: Painter = (text) => text;
 /** Colours a fragment for a terminal. */
 const painted: Painter = (text, format) => styleText(format, text);
 
-/** Where the skill lives, and whether it was already there before the collection. */
-function heading(entry: ListedEntry): { name: string; note?: string; path: string } {
-  return {
-    name: entry.skill,
-    ...(entry.preexisting && { note: 'preexisting' }),
-    path: entry.path === undefined ? '(not installed)' : abbreviateHome(entry.path),
-  };
+/** One collection's block in the human output: the collection, then its skills. */
+export interface ListedGroup {
+  readonly collection: string;
+  /** The collection's source, shown as `owner/repo` when it is a GitHub one. */
+  readonly source: string;
+  readonly skills: readonly ListedEntry[];
 }
 
 /**
- * Render one entry as the human-readable block. The layout lives here so the
- * plain and the coloured rendering cannot drift apart.
- *
- * Both source lines show a GitHub source as `owner/repo`, the way a manifest
- * names one; a local path or another host's URL is shown as it is.
+ * Group the entries by collection, keeping collection order and skill order
+ * within it. A collection's skills belong together — that is what the listing is
+ * for — so the grouping is done once here and both renderings read the same
+ * shape.
  */
-function renderEntry(entry: ListedEntry, paint: Painter): string {
-  const { name, note, path } = heading(entry);
-  const preexisting = note ? ` ${paint(`(${note})`, 'dim')}` : '';
-  const agents = entry.agents.length > 0 ? formatAgents(entry.agents) : paint('none', 'dim');
-  const source =
-    entry.source === undefined
-      ? paint(UNKNOWN_SOURCE, 'dim')
-      : paint(displaySource(entry.source), 'green');
+export function groupByCollection(entries: readonly ListedEntry[]): readonly ListedGroup[] {
+  const groups: ListedGroup[] = [];
+  for (const entry of entries) {
+    const last = groups[groups.length - 1];
+    if (last !== undefined && last.collection === entry.collection) {
+      groups[groups.length - 1] = { ...last, skills: [...last.skills, entry] };
+      continue;
+    }
+    groups.push({ collection: entry.collection, source: entry.collectionSource, skills: [entry] });
+  }
+  return groups;
+}
+
+/** Every agent the collection's skills are installed for, in first-seen order. */
+function agentsOf(group: ListedGroup): readonly string[] {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const skill of group.skills) {
+    for (const name of skill.agents) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+/**
+ * One skill line: the name, then what a reader needs to know about it — where it
+ * actually comes from when that is not the collection, whether it predates the
+ * collection, and whether it is on disk at all.
+ */
+function renderSkill(entry: ListedEntry, group: ListedGroup, paint: Painter): string {
+  const notes: string[] = [];
+
+  // A member served by another repository is installed from there, which is not
+  // what the collection line above says, so it is named on the skill.
+  if (entry.source !== undefined && displaySource(entry.source) !== displaySource(group.source)) {
+    notes.push(`from ${displaySource(entry.source)}`);
+  }
+  if (entry.preexisting) notes.push('preexisting');
+  if (entry.path === undefined) notes.push('not installed');
+
+  const suffix = notes.length === 0 ? '' : ` ${paint(`(${notes.join(', ')})`, 'dim')}`;
+  return `- ${entry.skill}${suffix}`;
+}
+
+/**
+ * Render one collection's block. The layout lives here so the plain and the
+ * coloured renderings cannot drift apart.
+ *
+ * The collection's name leads, its source beside it, then the skills it carries
+ * and the agents they reach. A GitHub source is shown as `owner/repo`; a local
+ * path or another host's URL is shown as it is.
+ */
+function renderGroup(group: ListedGroup, paint: Painter): string {
+  const agents = agentsOf(group);
+  const agentsLine = agents.length > 0 ? formatAgents(agents) : paint('none', 'dim');
+  const heading = `${paint(group.collection, 'bold')} ${paint(`(${displaySource(group.source)})`, 'cyan')}`;
+  const skills = group.skills.map((skill) => renderSkill(skill, group, paint));
+
   return [
-    `${paint(name, 'bold')}${preexisting} ${paint(path, 'dim')}`,
+    heading,
     '',
-    `${paint('Agents:', 'dim')} ${agents}`,
+    paint('Skills:', 'dim'),
+    ...skills,
     '',
-    `${paint('Collection:', 'dim')} ${paint(displaySource(entry.collectionSource), 'cyan')}`,
-    '',
-    `${paint('Source:', 'dim')} ${source}`,
+    `${paint('Agents:', 'dim')} ${agentsLine}`,
   ].join('\n');
 }
 
-/** Render one entry without colour. */
-export function formatEntry(entry: ListedEntry): string {
-  return renderEntry(entry, plain);
+/** Render one collection's block without colour. */
+export function formatGroup(group: ListedGroup): string {
+  return renderGroup(group, plain);
 }
 
 /**
- * Render one entry for a terminal. `styleText` returns its input untouched when
- * stdout is not a TTY, so a piped run stays plain without a second code path.
+ * Render one collection's block for a terminal. `styleText` returns its input
+ * untouched when stdout is not a TTY, so a piped run stays plain without a
+ * second code path.
  */
-export function styleEntry(entry: ListedEntry): string {
-  return renderEntry(entry, painted);
+export function styleGroup(group: ListedGroup): string {
+  return renderGroup(group, painted);
 }
 
-/** The whole human-readable listing, one block per entry, separated by a blank line. */
+/** The whole human-readable listing, one block per collection, blank line between. */
 export function formatList(entries: readonly ListedEntry[], style: boolean = true): string {
   if (entries.length === 0) return 'No collections installed.';
-  return entries.map(style ? styleEntry : formatEntry).join('\n\n');
+  const groups = groupByCollection(entries);
+  return groups.map(style ? styleGroup : formatGroup).join('\n\n');
 }
 
 /** One skill in the machine-readable view. */

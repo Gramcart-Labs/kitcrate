@@ -59,21 +59,21 @@ npx kitcrate add github:acme/web-security@v1.2.0
 npx kitcrate list
 ```
 
-One entry per skill, showing where it is installed, which agents it is installed for, the collection
-that brought it, and the skill's own repository:
+One block per collection you installed, with its skills beneath it:
 
 ```
-account-activity ~/my-project/.agents/skills/account-activity
+web-security (acme/web-security)
+
+Skills:
+- account-activity (from aave/skills)
+- xss-hunt
 
 Agents: Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode +2 more
-
-Collection: acme/web-security
-
-Source: aave/skills
 ```
 
-`Collection:` is the collection you installed. `Source:` is the repository that skill actually comes
-from — a collection can gather skills from several repositories, and it is the skill's own repo you
+The heading is the collection and its source. A skill names its own repository in parentheses when
+that differs from the collection's — a collection can gather skills from several repositories, and it
+is the skill's own repo you
 fix a bug in.
 
 Add `--json` for a machine-readable version.

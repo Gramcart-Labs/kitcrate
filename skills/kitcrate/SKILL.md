@@ -49,7 +49,7 @@ writes `kitcrate-lock.json`. Commit that file — it is the record of what the p
 Then:
 
 ```sh
-npx kitcrate list      # every skill, its path, its agents, its collection, its own source
+npx kitcrate list      # every collection, the skills it brought, and their agents
 npx kitcrate update    # re-resolve each collection and apply what changed
 npx kitcrate remove <name>
 ```
@@ -127,7 +127,7 @@ failure — a manifest may legitimately point at a private repository.
 | `This repository already has staged changes` | `create` publishes only its own files. `git reset`, then retry. |
 | `No installed collection named "x"` with `Did you mean:` | The name is close to a known one. Use the suggested name. |
 | `manifestHash mismatch` | The collection changed since it was installed. `update` to accept the change deliberately. |
-| `kitcrate list` takes minutes | The **global** scope is the slow part. It is cached for a few minutes; `KITCRATE_NO_CACHE=1` disables caching if freshness matters more. |
+| `kitcrate list` takes minutes | The **global** scope is the slow part: the `skills` package hashes every skill once per agent. It is cached for an hour; `KITCRATE_NO_CACHE=1` disables caching if freshness matters more. |
 
 ## Verify before reporting done
 

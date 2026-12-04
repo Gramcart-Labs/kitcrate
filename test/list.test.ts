@@ -4,8 +4,9 @@ import {
   abbreviateHome,
   buildListedEntries,
   formatAgents,
-  formatEntry,
+  formatGroup,
   formatList,
+  groupByCollection,
   scopesToRead,
   toJsonList,
   type InstalledSkill,
@@ -54,13 +55,12 @@ describe('list formatting', () => {
 
     expect(formatList(entries, false)).toBe(
       [
-        'account-activity ~/.agents/skills/account-activity',
+        'web-security (matt711/mywebskills)',
+        '',
+        'Skills:',
+        '- account-activity (from acme/webtools)',
         '',
         'Agents: Claude Code, Codex, fx, Gemini CLI, GitHub Copilot +2 more',
-        '',
-        'Collection: matt711/mywebskills',
-        '',
-        'Source: acme/webtools',
       ].join('\n')
     );
     vi.unstubAllEnvs();
@@ -102,8 +102,8 @@ describe('list formatting', () => {
 
     const text = formatList(entries, false);
 
-    expect(text).toContain('gone (not installed)');
-    expect(text).toContain('Source: not recorded in skills-lock.json');
+    expect(text).toContain('- account-activity');
+    expect(text).toContain('- gone (not installed)');
   });
 
   it('marks a skill that predates the collection and separates entries with a blank line', () => {
@@ -120,9 +120,11 @@ describe('list formatting', () => {
 
     const text = formatList(entries, false);
 
-    expect(text).toContain('account-activity (preexisting) ');
-    expect(text.split('\n\n\n')).toHaveLength(1);
-    expect(text).toContain('Collection: acme/other');
+    expect(text).toContain('preexisting');
+    // One block per collection, and no blank line wider than the one between blocks.
+    expect(text.match(/Skills:/g) ?? []).toHaveLength(2);
+    expect(text).not.toContain('\n\n\n');
+    expect(text).toContain('other (acme/other)');
   });
 
   it('matches a member by name and scope, not by name alone', () => {
@@ -159,9 +161,8 @@ describe('list formatting', () => {
 
   it('reports an empty listing plainly', () => {
     expect(formatList([])).toBe('No collections installed.');
-    expect(formatEntry(buildListedEntries([['c', collection()]], [installed()])[0]!)).toContain(
-      'Agents: Claude Code'
-    );
+    const group = groupByCollection(buildListedEntries([['c', collection()]], [installed()]))[0]!;
+    expect(formatGroup(group)).toContain('Agents: Claude Code');
   });
 
   it('shows a GitHub collection and source as owner/repo and leaves a local path alone', () => {
@@ -175,9 +176,10 @@ describe('list formatting', () => {
 
     const text = formatList(entries, false);
 
-    expect(text).toContain('Collection: matt711/mywebskills');
-    expect(text).toContain('Source: acme/webtools');
-    expect(text).toContain('Collection: /tmp/collection');
+    expect(text).toContain('web-security (matt711/mywebskills)');
+    // The skill's own source is named because it differs from the collection's.
+    expect(text).toContain('- account-activity (from acme/webtools)');
+    expect(text).toContain('local (/tmp/collection)');
     expect(text).not.toContain('https://github.com/matt711');
     expect(text).not.toContain('git@github.com');
   });

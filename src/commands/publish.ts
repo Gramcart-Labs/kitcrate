@@ -1,4 +1,5 @@
 import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
+import { styleText } from 'node:util';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { confirm, isCancel, select } from '@clack/prompts';
@@ -18,6 +19,7 @@ import {
   diffSkillFolders,
   findMemberFolders,
   isOwnMember,
+  newGlobalCandidates,
 } from '../core/publish-plan.js';
 import {
   collectPublishTargets,
@@ -133,9 +135,7 @@ export async function publishCommand(argv: string[], options: CommandOptions): P
 
     const targets = answersFromLockfile
       ? local
-      : await withProgress(json, 'Finding collections to publish', () =>
-          collectPublishTargets(cwd)
-        );
+      : await withProgress(json, findingMessage(argv[0]), () => collectPublishTargets(cwd));
     const chosen = await chooseTarget(targets, argv[0], nonInteractive, json);
     if (!chosen.ok) return chosen.exitCode;
 
@@ -180,8 +180,27 @@ export async function publishCommand(argv: string[], options: CommandOptions): P
       installed,
     });
 
-    // 4. Which new skills to add.
-    const selected = await chooseNewSkills(candidates, nonInteractive, json);
+    // 4. Which new skills to add. When the collection's own scope has nothing
+    // left to offer, the globally installed skills are the next place to look:
+    // they are installed on the machine already, so adding one is a copy, not a
+    // fetch. A skill the collection already carries never appears, wherever it
+    // was found — a member that also happens to be installed globally is still
+    // a member.
+    //
+    // Only when a person is there to choose: `--yes` and `--json` take every
+    // candidate, and taking every global skill into a collection is not a
+    // decision a flag should make.
+    const offered =
+      candidates.length > 0 || nonInteractive
+        ? candidates
+        : await globalCandidates({
+            cwd,
+            scope: chosen.target.scope,
+            members: original.skills.map((member) => member.skill),
+            json,
+          });
+
+    const selected = await chooseNewSkills(offered, nonInteractive, json);
     if (selected === null) {
       console.log('Cancelled.');
       return EXIT_CANCELLED;
@@ -290,6 +309,16 @@ export async function publishCommand(argv: string[], options: CommandOptions): P
   } finally {
     if (cloneDir !== undefined) await rm(cloneDir, { recursive: true, force: true });
   }
+}
+
+/**
+ * What the spinner says while the candidates are gathered. A named collection is
+ * named back — "Finding \`design\`" reads as the command answering the request,
+ * while "Finding collections to publish" reads as though it ignored it.
+ */
+export function findingMessage(argument: string | undefined): string {
+  if (argument === undefined) return 'Finding collections to publish';
+  return `Finding ${styleText('cyan', argument)}`;
 }
 
 /** Either the target to publish or an exit code, so a cancellation cannot look like success. */
@@ -520,6 +549,28 @@ async function survey(context: {
 function describeChangeLocation(skill: string, changedFiles: readonly string[]): string {
   const files = changedFiles.length === 1 ? changedFiles[0] : `${changedFiles.length} files`;
   return `${skill}/${files} in that repository`;
+}
+
+/**
+ * The globally installed skills the collection does not carry yet.
+ *
+ * Only asked when the collection's own scope has nothing new, so the common
+ * publish never pays for the global scan.
+ */
+async function globalCandidates(context: {
+  readonly cwd: string;
+  readonly scope: PublishTarget['scope'];
+  readonly members: readonly string[];
+  readonly json: boolean;
+}): Promise<readonly CandidateSkill[]> {
+  // The collection's own scope is already global: `survey` read it, and it had
+  // nothing new, so reading it again would say the same thing.
+  if (context.scope === 'global') return [];
+
+  const installed = await withProgress(context.json, 'Looking for globally installed skills', () =>
+    listInstalledSkills({ cwd: context.cwd, scope: 'global' })
+  );
+  return newGlobalCandidates(installed, context.members);
 }
 
 /** Ask which new skills to add. Null when the prompt was cancelled. */
