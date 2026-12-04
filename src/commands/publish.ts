@@ -21,6 +21,7 @@ import {
 } from '../core/publish-plan.js';
 import {
   collectPublishTargets,
+  lockfileTargets,
   matchTargets,
   suggestTargets,
   type PublishTarget,
@@ -115,9 +116,26 @@ export async function publishCommand(argv: string[], options: CommandOptions): P
 
     // 1. Which collection. Reading the global skills is the slow half, so it
     // gets a spinner.
-    const targets = await withProgress(json, 'Finding collections to publish', () =>
-      collectPublishTargets(cwd)
-    );
+    // A named collection the project already records answers from the lockfile.
+    // The global scan walks every agent's directory for every installed skill —
+    // minutes on a machine with a few hundred — and naming a collection should
+    // not pay for it.
+    const local = await lockfileTargets(cwd);
+    const named = argv[0] === undefined ? undefined : matchTargets(local, argv[0]);
+    const answersLocally = named !== undefined && named.exact.length === 1;
+
+    // With no argument and collections in the lockfile, the picker answers from
+    // them: scanning every globally installed skill to add candidates costs
+    // minutes here and is not what "publish" usually means. Naming a collection
+    // still reaches a global one, because that path scans when the lockfile has
+    // no match.
+    const answersFromLockfile = answersLocally || (argv[0] === undefined && local.length > 0);
+
+    const targets = answersFromLockfile
+      ? local
+      : await withProgress(json, 'Finding collections to publish', () =>
+          collectPublishTargets(cwd)
+        );
     const chosen = await chooseTarget(targets, argv[0], nonInteractive, json);
     if (!chosen.ok) return chosen.exitCode;
 

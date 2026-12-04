@@ -38,20 +38,44 @@ export interface PublishTarget {
  * for.
  */
 export async function collectPublishTargets(cwd: string): Promise<PublishTarget[]> {
+  const targets = await lockfileTargets(cwd);
+  return [...targets, ...(await globalTargets(cwd, targets))];
+}
+
+/**
+ * The collections the project's own lockfile records. Cheap: one small file.
+ *
+ * This is split out from the global scan because the global listing walks every
+ * agent's directory for every installed skill — minutes on a machine with a few
+ * hundred global skills — and the common publish answers from the lockfile
+ * alone.
+ */
+export async function lockfileTargets(cwd: string): Promise<PublishTarget[]> {
   const lockfile = await readLockfile(cwd);
-  const targets: PublishTarget[] = Object.entries(lockfile.collections).map(([name, entry]) => ({
+  return Object.entries(lockfile.collections).map(([name, entry]) => ({
     name,
     source: entry.source,
     scope: entry.scope,
     origin: 'lockfile',
     ...(entry.ref !== '' && { ref: entry.ref }),
   }));
+}
+
+/**
+ * The collections among the globally installed skills, minus those `already`
+ * names. Expensive: reads the whole global scope.
+ */
+export async function globalTargets(
+  cwd: string,
+  already: readonly PublishTarget[]
+): Promise<PublishTarget[]> {
+  const targets: PublishTarget[] = [];
 
   const installed = await listInstalledSkills({ cwd, scope: 'global' });
 
   // A global skill's source is the repository it was installed from, in
   // whichever form the `skills` lock file recorded it.
-  const seen = new Set(targets.flatMap((target) => sourceKeys(target.source)));
+  const seen = new Set(already.flatMap((target) => sourceKeys(target.source)));
   for (const skill of installed) {
     if (skill.source === undefined) continue;
     const keys = sourceKeys(skill.source);
