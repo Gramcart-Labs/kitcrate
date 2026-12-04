@@ -1,4 +1,7 @@
-# Getting started
+---
+title: "Getting started"
+description: "Install kitcrate, install your first collection, keep it up to date, and remove it again."
+---
 
 ## Requirements
 

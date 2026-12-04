@@ -1,4 +1,7 @@
-# Publishing changes
+---
+title: "Publishing changes"
+description: "Push a new skill or a local edit to a collection that already exists, and see where the change lands."
+---
 
 `kitcrate create` publishes a collection that does not exist yet. `kitcrate publish` pushes a change
 to one that does: a skill you have since written, or an edit you have made to one the collection

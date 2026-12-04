@@ -1,4 +1,7 @@
-# Commands
+---
+title: "Commands"
+description: "Every command, its arguments, its options, and what it changes."
+---
 
 ```sh
 kitcrate <command> [args]
@@ -52,12 +55,12 @@ npx kitcrate logout     # removes kitcrate's stored token, asks first (--yes ski
 
 The login uses GitHub's OAuth device flow with kitcrate's GitHub App client id (public; override it
 with `KITCRATE_GITHUB_CLIENT_ID`). It prints a one-time code, opens
-<https://github.com/login/device> when it can, waits for you to approve there, and stores the token
-in your system keychain via `@napi-rs/keyring`, or in a `0600` file under `~/.config/kitcrate` when the
-machine has no keychain. `gh` receives the token as `GH_TOKEN`, and git through a credential helper
-that reads it from the environment, so it never appears on a command line. `logout` removes
-kitcrate's token only, not a login `gh` keeps for itself; revoke the token at
-<https://github.com/settings/applications>.
+[github.com/login/device](https://github.com/login/device) when it can, waits for you to approve
+there, and stores the token in your system keychain via `@napi-rs/keyring`, or in a `0600` file under
+`~/.config/kitcrate` when the machine has no keychain. `gh` receives the token as `GH_TOKEN`, and git
+through a credential helper that reads it from the environment, so it never appears on a command
+line. `logout` removes kitcrate's token only, not a login `gh` keeps for itself; revoke the token at
+[github.com/settings/applications](https://github.com/settings/applications).
 Each command supports `--json`, which only changes the output. Because `--json` implies `--yes`,
 it cannot run the interactive login (`kitcrate login --json` reports that no login exists and exits
 1), and it does not skip `logout`'s question: a run with no terminal and no `--yes` removes nothing.
@@ -252,8 +255,9 @@ npx kitcrate create --org acme                   # publish under the acme organi
 - No picker — the manifest already chose. Visibility is still asked (private under `--yes`/`--json`).
 - Tags `v<manifest.version>`.
 - Writes a `.gitignore` that ignores `.env` and `.env.*` but keeps `!.env.example`.
-- Writes a `README.md` the repository opens on: the install command at the top (`npx kitcrate add`
-  github:<owner>/<name>@<tag>`, so it installs that release), the skills with the repository each
+- Writes a `README.md` the repository opens on: the install command at the top
+  (`npx kitcrate add github:<owner>/<name>@<tag>`, so it installs that release), the skills with the
+  repository each
   comes from, the collection's description, and the project and global scopes. A `README.md` you
   already wrote is kept as it stands, is still staged, and kitcrate says so. The description is also
   the new repository's About.

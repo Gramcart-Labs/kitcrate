@@ -1,0 +1,49 @@
+{
+  "": "https://mintlify.com/docs.json",
+  "name": "kitcrate",
+  "description": "Collections of agent skills: publish, install, update, and remove them from git repositories.",
+  "theme": "mint",
+  "colors": {
+    "primary": "#58a6ff",
+    "light": "#3fb950",
+    "dark": "#a371f7"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Start",
+        "pages": [
+          "index",
+          "getting-started",
+          "concepts"
+        ]
+      },
+      {
+        "group": "Using kitcrate",
+        "pages": [
+          "commands",
+          "publishing-changes",
+          "troubleshooting"
+        ]
+      },
+      {
+        "group": "Authoring",
+        "pages": [
+          "writing-a-collection",
+          "security"
+        ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "reference"
+        ]
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/Gramcart-Labs/kitcrate"
+    }
+  }
+}

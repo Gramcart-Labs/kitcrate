@@ -1,5 +1,7 @@
-# Concepts
-
+---
+title: "Concepts"
+description: "Skill, collection, manifest, lockfile, install scope, and the ownership rules that decide what gets deleted."
+---
 Five words carry the whole design. Get these and everything else follows.
 
 ## Skill
@@ -8,6 +10,7 @@ A folder containing a `SKILL.md` with frontmatter:
 
 ```markdown
 ---
+
 name: account-activity
 description: An account's history on a lending protocol
 ---

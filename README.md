@@ -277,7 +277,10 @@ npx kitcrate update
 
 ## Documentation
 
-Guides live in [`docs/`](docs/README.md):
+The guides live in [`docs/`](docs/index.md) and are published with [Mintlify](https://mintlify.com):
+`docs/docs.json` is the site config, every page is a markdown file in that folder, and a push to
+`main` that touches `docs/` deploys it. Preview locally with `pnpm docs:dev`, and check the pages
+before you push with `pnpm docs:check && pnpm docs:validate` (the same two checks CI gates on).
 
 | Guide | What it covers |
 |---|---|

@@ -1,4 +1,7 @@
-# Writing a collection
+---
+title: "Writing a collection"
+description: "What goes in collection.json, when a member is a copy and when it is a reference, and how to publish it."
+---
 
 A collection is a git repository with a `collection.json` at its root. This guide starts from a
 folder of skills and ends with something other people can `kitcrate add`.

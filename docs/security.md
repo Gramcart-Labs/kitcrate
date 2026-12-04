@@ -1,4 +1,7 @@
-# Security
+---
+title: "Security"
+description: "Credential files kept out of the commit, secret findings that never block a publish, and why the two differ."
+---
 
 kitcrate publishes to repositories other people install from, so the two things it must never do are
 **push a credential** and **run code it did not write**. Both are structural, not a matter of care.

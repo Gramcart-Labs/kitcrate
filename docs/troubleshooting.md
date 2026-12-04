@@ -1,4 +1,7 @@
-# Troubleshooting
+---
+title: "Troubleshooting"
+description: "The failures you are likely to hit, what each one means, and what to do about it."
+---
 
 ## kitcrate refuses to start: a tool is missing
 

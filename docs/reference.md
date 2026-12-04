@@ -1,4 +1,7 @@
-# Reference
+---
+title: "Reference"
+description: "File formats, exit codes, environment variables, and the layout kitcrate writes to disk."
+---
 
 ## File formats
 

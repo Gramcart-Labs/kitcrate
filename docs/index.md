@@ -1,4 +1,7 @@
-# kitcrate documentation
+---
+title: "kitcrate"
+description: "Collections of agent skills: publish them to GitHub, install a whole set into a project, and keep it updated."
+---
 
 kitcrate is a collections layer on top of [Vercel Labs' `skills` CLI](https://github.com/vercel-labs/skills).
 The `skills` CLI installs one skill at a time; kitcrate lets you publish a set of skills together as a
