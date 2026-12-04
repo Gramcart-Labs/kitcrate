@@ -363,6 +363,29 @@ test/
 
 Isolate the `skills` dependency in `src/skills/`. If its API changes, only that folder should break.
 
+## Docs (Mintlify, docs-as-code)
+
+The guides in `docs/` are the source of truth for the docs site and are published by Mintlify from
+this repository. There is no second copy anywhere and no dashboard editing: a change to a page is a
+commit, reviewed like code.
+
+- `docs/docs.json` is the site config. Its `navigation.groups[].pages` lists every page by path
+  without the extension, so a page missing from the navigation is a page nobody can reach, and a
+  path with no file behind it fails validation.
+- A page carries its title and description in frontmatter, not as an `# H1`: Mintlify renders the
+  frontmatter title as the page heading and as the sidebar label, so an H1 would show twice.
+- **MDX parses like JSX.** A bare autolink such as `<https://example.com>` or a `<placeholder>`
+  outside backticks is read as a tag and fails the build: write `[example.com](https://example.com)`
+  and keep placeholders inside a single pair of backticks.
+- Preview locally with `pnpm docs:dev`. Check with `pnpm docs:check` (relative links and anchors,
+  which Mintlify's own validator does not check) and `pnpm docs:validate` (parse errors, `docs.json`,
+  component misuse, missing nav pages, and the strict build). CI runs both on any pull request that
+  touches `docs/`, from `.github/workflows/docs.yml`.
+- The Mintlify CLI is pinned in `package.json` and in the workflow. A new CLI release changes the
+  rule set, and a gate that silently tightens breaks `main`.
+- Mintlify checks broken *external* links server-side through its link-rot source check, not in the
+  CLI. A dead outbound URL is reported on the deployment, not by `pnpm docs:validate`.
+
 ## Conventions
 
 - Strict TypeScript, no `any`. Validate every file read from disk or network with zod.

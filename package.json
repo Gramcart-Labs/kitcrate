@@ -42,6 +42,9 @@
     "lint": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "test": "vitest run",
+  "docs:check": "node scripts/check-doc-links.mjs",
+  "docs:validate": "cd docs && npx --yes mintlify@4.3.137 validate",
+  "docs:dev": "cd docs && npx --yes mintlify@4.3.137 dev",
     "test:watch": "vitest",
     "prepublishOnly": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
     "postinstall": "node scripts/postinstall.mjs"
