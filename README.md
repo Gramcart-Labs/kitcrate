@@ -275,7 +275,7 @@ npx kitcrate update
 
 ## Documentation
 
-Full guides live in [`docs/`](docs/README.md):
+Guides live in [`docs/`](docs/README.md):
 
 | Guide | What it covers |
 |---|---|
@@ -287,6 +287,10 @@ Full guides live in [`docs/`](docs/README.md):
 | [Security](docs/security.md) | Credential files, the secret scan, and what kitcrate refuses to push |
 | [Reference](docs/reference.md) | File formats, exit codes, environment variables, on-disk layout |
 | [Troubleshooting](docs/troubleshooting.md) | The failures you are likely to hit, and what each one means |
+
+There is also an Agent Skill that teaches a coding agent how to use kitcrate — install it with
+`npx skills add Gramcart-Labs/kitcrate --skill kitcrate`, or read
+[`skills/kitcrate/SKILL.md`](skills/kitcrate/SKILL.md).
 
 ---
 

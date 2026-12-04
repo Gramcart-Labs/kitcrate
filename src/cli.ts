@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 // The command modules are imported where they are run, not here. `skills` alone
@@ -117,7 +118,19 @@ Options:
   --org      Publish the new repository under this GitHub organization (create only)
   --debug    Include stack traces on errors
 
-Run \`kitcrate <command> --help\` for command-specific help.`);
+Run \`kitcrate <command> --help\` for command-specific help.\n\nPrint the version with \`kitcrate --version\`.`);
+}
+
+/**
+ * The version this build was cut from, read from the package.json beside the
+ * bundle (or beside src/ when run through tsx). A CLI gets scripted against, so
+ * `--version` has to answer even when nothing else can run.
+ */
+async function version(): Promise<string> {
+  const manifest = new URL('../package.json', import.meta.url);
+  const raw = await readFile(fileURLToPath(manifest), 'utf8');
+  const parsed = JSON.parse(raw) as { version?: unknown };
+  return typeof parsed.version === 'string' ? parsed.version : 'unknown';
 }
 
 /** Parse CLI flags from argv. `--org` takes the organization's login as its value. */
@@ -173,6 +186,11 @@ export async function main(argv: string[]): Promise<number> {
   if (args.length === 0 || args[0] === '--help' || args[0] === '-h') {
     printUsage();
     return args.length === 0 ? 1 : 0;
+  }
+
+  if (args[0] === '--version' || args[0] === '-v') {
+    console.log(await version());
+    return 0;
   }
 
   const [name, ...commandArgs] = args;

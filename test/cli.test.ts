@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { mkdtemp, rm } from 'fs/promises';
+import { mkdtemp, readFile, rm } from 'fs/promises';
 import { symlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -117,5 +117,45 @@ describe('the entry point', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('kitcrate --version', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Run the CLI and capture what it printed. */
+  async function run(args: string[]): Promise<{ code: number; out: string }> {
+    const out: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((...parts: unknown[]) => {
+      out.push(parts.map(String).join(' '));
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const code = await main(args);
+    return { code, out: out.join('\n') };
+  }
+
+  it('prints the version and exits 0', async () => {
+    const { code, out } = await run(['--version']);
+
+    expect(code).toBe(0);
+    // Read from package.json, so it tracks the release rather than a constant.
+    const pkg = JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')) as {
+      version: string;
+    };
+    expect(out).toBe(pkg.version);
+  });
+
+  it('answers -v as well', async () => {
+    const { code, out } = await run(['-v']);
+    expect(code).toBe(0);
+    expect(out).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  it('is not mistaken for an unknown command', async () => {
+    const { code, out } = await run(['--version']);
+    expect(code).toBe(0);
+    expect(out).not.toContain('Unknown command');
   });
 });
