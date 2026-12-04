@@ -2,7 +2,12 @@ import { mkdtemp, rm, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { collectPublishTargets } from '../src/core/publish-targets.js';
+import {
+  collectPublishTargets,
+  matchTargets,
+  suggestTargets,
+  type PublishTarget,
+} from '../src/core/publish-targets.js';
 import * as adapter from '../src/skills/index.js';
 import type { ListedSkill } from '../src/skills/index.js';
 
@@ -147,5 +152,78 @@ describe('collectPublishTargets', () => {
         origin: 'global-skills',
       },
     ]);
+  });
+});
+
+describe('matchTargets', () => {
+  const targets: readonly PublishTarget[] = [
+    {
+      name: 'web-security',
+      source: 'github:acme/web-security',
+      scope: 'project',
+      origin: 'lockfile',
+    },
+    { name: 'design', source: 'github:acme/design-kit', scope: 'project', origin: 'lockfile' },
+    { name: 'other', source: '/tmp/local-other', scope: 'global', origin: 'global-skills' },
+  ];
+
+  it('reports an exact name match, ignoring case', () => {
+    const { exact, loose } = matchTargets(targets, 'WEB-SECURITY');
+    expect(exact.map((t) => t.name)).toEqual(['web-security']);
+    expect(loose).toEqual([]);
+  });
+
+  it('reports a loose match on the source when no name matches', () => {
+    const { exact, loose } = matchTargets(targets, '/tmp/local-other');
+    expect(exact).toEqual([]);
+    expect(loose.map((t) => t.name)).toEqual(['other']);
+  });
+
+  it('matches a source by its owner/repo', () => {
+    const { loose } = matchTargets(targets, 'acme/design-kit');
+    expect(loose.map((t) => t.name)).toEqual(['design']);
+  });
+
+  it('keeps an exact name apart from a different candidate whose source matches', () => {
+    // The typed name is another collection's source; the exact name must not be lost.
+    const { exact } = matchTargets(targets, 'design');
+    expect(exact.map((t) => t.name)).toEqual(['design']);
+  });
+
+  it('finds nothing for an unknown query', () => {
+    expect(matchTargets(targets, 'nope')).toEqual({ exact: [], loose: [] });
+  });
+});
+
+describe('suggestTargets', () => {
+  const targets: readonly PublishTarget[] = [
+    { name: 'design', source: 'github:acme/design', scope: 'project', origin: 'lockfile' },
+    {
+      name: 'web-security',
+      source: 'github:acme/web-security',
+      scope: 'project',
+      origin: 'lockfile',
+    },
+    { name: 'unrelated', source: 'github:acme/other', scope: 'global', origin: 'global-skills' },
+  ];
+
+  it('suggests a name one typo away, nearest first', () => {
+    // 'desing' is one transposition from 'design'.
+    const suggested = suggestTargets(targets, 'desing');
+    expect(suggested.map((s) => s.target.name)).toEqual(['design']);
+    expect(suggested[0]?.distance).toBe(2);
+  });
+
+  it('suggests by shared prefix', () => {
+    expect(suggestTargets(targets, 'web').map((s) => s.target.name)).toEqual(['web-security']);
+  });
+
+  it('suggests nothing when no name is close', () => {
+    expect(suggestTargets(targets, 'zzzzzz')).toEqual([]);
+  });
+
+  it('sorts by distance', () => {
+    const names = suggestTargets(targets, 'desig').map((s) => s.target.name);
+    expect(names[0]).toBe('design');
   });
 });

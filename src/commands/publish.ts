@@ -19,7 +19,12 @@ import {
   findMemberFolders,
   isOwnMember,
 } from '../core/publish-plan.js';
-import { collectPublishTargets, type PublishTarget } from '../core/publish-targets.js';
+import {
+  collectPublishTargets,
+  matchTargets,
+  suggestTargets,
+  type PublishTarget,
+} from '../core/publish-targets.js';
 import { withProgress } from './progress.js';
 import { pickSkills } from './pick-skills.js';
 import { ensureGitHubLogin } from './login.js';
@@ -289,18 +294,25 @@ async function chooseTarget(
     return { ok: false, exitCode: 1 };
   }
 
-  const matches = (target: PublishTarget, name: string): boolean => {
-    const repo = githubOwnerRepo(target.source);
-    return target.name === name || target.source === name || repo === name;
-  };
-
   if (argument !== undefined) {
-    const found = targets.filter((target) => matches(target, argument));
+    // An exact name is what the author meant, so it wins outright even when
+    // another candidate's source happens to contain the same string.
+    const { exact, loose } = matchTargets(targets, argument);
+    const found = exact.length > 0 ? exact : loose;
+
     if (found.length === 0) {
       console.error(`No installed collection named "${argument}".`);
-      console.error(
-        `Known collections: ${targets.map((target) => targetLabel(target)).join(', ')}`
-      );
+      const suggestions = suggestTargets(targets, argument);
+      if (suggestions.length > 0) {
+        console.error('Did you mean:');
+        for (const { target } of suggestions) {
+          console.error(`  ${targetLabel(target)}`);
+        }
+      } else {
+        console.error(
+          `Known collections: ${targets.map((target) => targetLabel(target)).join(', ')}`
+        );
+      }
       return { ok: false, exitCode: 1 };
     }
     if (found.length > 1) {

@@ -77,3 +77,94 @@ function sourceKeys(source: string): string[] {
   const repo = githubOwnerRepo(source);
   return repo === null ? [source] : [source, repo, `github:${repo}`];
 }
+
+/** How a query lines up with the collections that could be published. */
+export interface TargetMatches {
+  /**
+   * Collections whose name is the query, ignoring case. An exact name is what
+   * the author typed a collection's name to mean, so it wins outright.
+   */
+  readonly exact: readonly PublishTarget[];
+  /**
+   * Collections a looser field matches: the full source string, or the
+   * `owner/repo` its source names. Used only when there is no exact match and
+   * exactly one of these.
+   */
+  readonly loose: readonly PublishTarget[];
+}
+
+/** A collection whose name is close to what the author typed, and how close. */
+export interface TargetSuggestion {
+  readonly target: PublishTarget;
+  /** Edit distance between the query and the name, case-insensitive. */
+  readonly distance: number;
+}
+
+/**
+ * Score how a query matches the candidates. A name match is `exact`; a source or
+ * `owner/repo` match is `loose`. They are kept apart so an exact name is never
+ * lost to another candidate's source string.
+ */
+export function matchTargets(targets: readonly PublishTarget[], query: string): TargetMatches {
+  const wanted = query.trim().toLowerCase();
+  const exact: PublishTarget[] = [];
+  const loose: PublishTarget[] = [];
+  for (const target of targets) {
+    if (target.name.toLowerCase() === wanted) {
+      exact.push(target);
+      continue;
+    }
+    const repo = githubOwnerRepo(target.source);
+    if (target.source === query || target.source.toLowerCase() === wanted || repo === query) {
+      loose.push(target);
+    }
+  }
+  return { exact, loose };
+}
+
+/**
+ * The collections whose name is close to the query, nearest first, so an
+ * unmatched name can offer "did you mean" instead of a flat list of everything.
+ *
+ * A name is close when it is within two edits of the query, or when one starts
+ * with the other — `demoo` finds `demo`, and `web` finds `web-security`. Pure:
+ * it reads nothing, so a test states the rule without a repository.
+ */
+export function suggestTargets(
+  targets: readonly PublishTarget[],
+  query: string
+): readonly TargetSuggestion[] {
+  const wanted = query.trim().toLowerCase();
+  if (wanted === '') return [];
+
+  return targets
+    .map((target) => ({
+      target,
+      distance: editDistance(wanted, target.name.toLowerCase()),
+    }))
+    .filter(({ target, distance }) => {
+      const name = target.name.toLowerCase();
+      return distance <= 2 || name.startsWith(wanted) || wanted.startsWith(name);
+    })
+    .sort((a, b) => a.distance - b.distance || a.target.name.localeCompare(b.target.name));
+}
+
+/** The Levenshtein distance between two strings, one character at a time. */
+function editDistance(a: string, b: string): number {
+  // One row of the matrix, rolled: `previous[j]` is the cost to turn the first
+  // `i - 1` characters of `a` into the first `j` of `b`.
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      current[j] = Math.min(
+        (current[j - 1] ?? 0) + 1,
+        (previous[j] ?? 0) + 1,
+        (previous[j - 1] ?? 0) + cost
+      );
+    }
+    previous = current;
+  }
+  return previous[b.length] ?? 0;
+}

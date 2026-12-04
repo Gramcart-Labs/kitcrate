@@ -1,85 +1,104 @@
 #!/usr/bin/env node
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { addCommand, ADD_USAGE } from './commands/add.js';
-import { installCommand, INSTALL_USAGE } from './commands/install.js';
-import { updateCommand, UPDATE_USAGE } from './commands/update.js';
-import { removeCommand, REMOVE_USAGE } from './commands/remove.js';
-import { listCommand, LIST_USAGE } from './commands/list.js';
-import { validateCommand, VALIDATE_USAGE } from './commands/validate.js';
-import { createCommand, CREATE_USAGE } from './commands/create.js';
-import { publishCommand, PUBLISH_USAGE } from './commands/publish.js';
-import { loginCommand, LOGIN_USAGE } from './commands/login.js';
-import { logoutCommand, LOGOUT_USAGE } from './commands/logout.js';
-import { whoamiCommand, WHOAMI_USAGE } from './commands/whoami.js';
+// The command modules are imported where they are run, not here. `skills` alone
+// costs ~137 ms to load, and most commands need it; importing every command at
+// startup made `kitcrate --help` and the GitHub-only commands pay for it.
 import { checkTools, missingToolsMessage } from './core/tools.js';
 import type { CommandOptions } from './core/options.js';
 
 type CommandHandler = (argv: string[], opts: CommandOptions) => Promise<number>;
 
-interface Command {
-  readonly handler: CommandHandler;
+interface CommandEntry {
   readonly description: string;
+  /** Load the module that runs the command, and read its usage string. */
+  readonly load: () => Promise<CommandModule>;
+}
+
+interface CommandModule {
+  readonly handler: CommandHandler;
   readonly usage: string;
 }
 
-const COMMANDS: Record<string, Command> = {
+const COMMANDS: Record<string, CommandEntry> = {
   add: {
-    handler: addCommand,
     description: 'Fetch collection.json, install member skills, write kitcrate-lock.json',
-    usage: ADD_USAGE,
+    load: async () => {
+      const m = await import('./commands/add.js');
+      return { handler: m.addCommand, usage: m.ADD_USAGE };
+    },
   },
   install: {
-    handler: installCommand,
     description: 'Restore all collections from lockfiles; verify manifestHash',
-    usage: INSTALL_USAGE,
+    load: async () => {
+      const m = await import('./commands/install.js');
+      return { handler: m.installCommand, usage: m.INSTALL_USAGE };
+    },
   },
   update: {
-    handler: updateCommand,
     description: 'Re-resolve ref, diff manifests, add/remove/bump skills, rewrite lock',
-    usage: UPDATE_USAGE,
+    load: async () => {
+      const m = await import('./commands/update.js');
+      return { handler: m.updateCommand, usage: m.UPDATE_USAGE };
+    },
   },
   remove: {
-    handler: removeCommand,
     description: 'Remove a collection; delete only skills kitcrate installed itself',
-    usage: REMOVE_USAGE,
+    load: async () => {
+      const m = await import('./commands/remove.js');
+      return { handler: m.removeCommand, usage: m.REMOVE_USAGE };
+    },
   },
   list: {
-    handler: listCommand,
     description: 'Show installed collections and their skills',
-    usage: LIST_USAGE,
+    load: async () => {
+      const m = await import('./commands/list.js');
+      return { handler: m.listCommand, usage: m.LIST_USAGE };
+    },
   },
   validate: {
-    handler: validateCommand,
     description: 'Check collection.json and referenced skills',
-    usage: VALIDATE_USAGE,
+    load: async () => {
+      const m = await import('./commands/validate.js');
+      return { handler: m.validateCommand, usage: m.VALIDATE_USAGE };
+    },
   },
   create: {
-    handler: createCommand,
     description:
       'Publish flow: scan, validate, write collection.json, git init, tag, gh repo create',
-    usage: CREATE_USAGE,
+    load: async () => {
+      const m = await import('./commands/create.js');
+      return { handler: m.createCommand, usage: m.CREATE_USAGE };
+    },
   },
   publish: {
-    handler: publishCommand,
     description:
       'Publish a change to a collection that already exists: add skills, bump, tag, push',
-    usage: PUBLISH_USAGE,
+    load: async () => {
+      const m = await import('./commands/publish.js');
+      return { handler: m.publishCommand, usage: m.PUBLISH_USAGE };
+    },
   },
   login: {
-    handler: loginCommand,
     description: 'Sign in to GitHub through gh’s browser flow',
-    usage: LOGIN_USAGE,
+    load: async () => {
+      const m = await import('./commands/login.js');
+      return { handler: m.loginCommand, usage: m.LOGIN_USAGE };
+    },
   },
   logout: {
-    handler: logoutCommand,
     description: 'Sign out of GitHub on this machine',
-    usage: LOGOUT_USAGE,
+    load: async () => {
+      const m = await import('./commands/logout.js');
+      return { handler: m.logoutCommand, usage: m.LOGOUT_USAGE };
+    },
   },
   whoami: {
-    handler: whoamiCommand,
     description: 'Print the GitHub account gh acts as',
-    usage: WHOAMI_USAGE,
+    load: async () => {
+      const m = await import('./commands/whoami.js');
+      return { handler: m.whoamiCommand, usage: m.WHOAMI_USAGE };
+    },
   },
 };
 
@@ -167,7 +186,8 @@ export async function main(argv: string[]): Promise<number> {
   // Every command answers --help the same way, so the flag never reaches a
   // command as an argument it would try to act on.
   if (commandArgs.includes('--help') || commandArgs.includes('-h')) {
-    console.error(command.usage);
+    const module = await command.load();
+    console.error(module.usage);
     return 0;
   }
 
@@ -194,7 +214,8 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   try {
-    return await command.handler(commandArgs, {
+    const module = await command.load();
+    return await module.handler(commandArgs, {
       yes,
       json,
       debug,

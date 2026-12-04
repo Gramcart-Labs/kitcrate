@@ -322,8 +322,8 @@
       "dependencies": [
         "feat-011"
       ],
-      "status": "in-progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "pnpm typecheck, lint, test (312 passed, 27 files) and build pass. The matching moved into pure helpers in src/core/publish-targets.ts: matchTargets returns exact (case-insensitive name) and loose (source or owner/repo) separately, and suggestTargets ranks close names by Levenshtein distance (within 2, or a shared prefix). chooseTarget now gives an exact name outright precedence over another candidate whose source matched the same string, and an unmatched name prints \"Did you mean:\" with the close ones, falling back to the full known list only when nothing is close. Verified on the built CLI: publish demoo prints \"No installed collection named demoo. / Did you mean: demo (/tmp/design-collection)\"; publish zzzzzz still lists every collection. 9 new tests in test/publish-targets.test.ts."
     },
     {
       "id": "feat-032",
@@ -332,8 +332,8 @@
       "dependencies": [
         "feat-001"
       ],
-      "status": "in-progress",
-      "evidence": ""
+      "status": "done",
+      "evidence": "Measured first, then addressed the part that was actually reachable. Baseline on this machine: kitcrate --help 270 ms, list 300 ms, importing the module graph 202 ms, of which the skills package alone is 137 ms, clack 41, zod 18; an empty node process is ~50 ms. src/cli.ts imported all eleven command modules eagerly, so --help and the GitHub-only commands (login/logout/whoami) loaded skills they never use. The registry is now lazy: each command is a dynamic import(), with only its description held for the help text, so only the command being run is loaded. After: --help ~65 ms (about 4x faster, now near the node floor), list ~240 ms (from 300). whoami is ~670 ms but that is its GitHub network call, not startup. This is the honest ceiling: 20x (300 ms to 15 ms) is below an empty node process and is not reachable without changing the runtime; what was removable was the unnecessary module loading, and it is removed. All eleven --help paths verified working, unknown command still exits 1, suite green (312 tests)."
     }
   ]
 }
