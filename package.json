@@ -9,7 +9,9 @@
     "kitcrate": "dist/cli.js"
   },
   "files": [
-    "dist/"
+    "dist/",
+    "skills/",
+    "scripts/postinstall.mjs"
   ],
   "engines": {
     "node": ">=22.20.0"
@@ -34,14 +36,15 @@
   },
   "homepage": "https://github.com/Gramcart-Labs/kitcrate#readme",
   "scripts": {
-    "build": "tsc --noEmit && esbuild src/cli.ts --bundle --platform=node --format=esm --splitting --outdir=dist --external:@napi-rs/keyring --log-level=error --banner:js=\"import{createRequire as __cr}from'node:module';const require=__cr(import.meta.url);\"",
+    "build": "tsc --noEmit && esbuild src/cli.ts --bundle --platform=node --format=esm --splitting --outdir=dist --external:@napi-rs/keyring --log-level=error --banner:js=\"import{createRequire as __cr}from'node:module';const require=__cr(import.meta.url);\" && esbuild src/setup/postinstall.ts --bundle --platform=node --format=esm --outfile=dist/setup/postinstall.js --external:@napi-rs/keyring --log-level=error --banner:js=\"import{createRequire as __cr}from'node:module';const require=__cr(import.meta.url);\"",
     "dev": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "lint": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prepublishOnly": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+    "prepublishOnly": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "postinstall": "node scripts/postinstall.mjs"
   },
   "dependencies": {
     "@clack/core": "^1.6.0",

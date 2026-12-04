@@ -134,6 +134,26 @@ ref. The collection's own source is passed to the installer in its normalized fo
 ref the user wrote after it, because the `skills` package reads a trailing `@name` as a skill
 filter: `owner/repo@v1` would look for a skill called `v1`.
 
+### The skill that ships with kitcrate
+
+The package carries an Agent Skill, `skills/kitcrate/`, that teaches an agent how to use the CLI. A
+`postinstall` installs it, so a fresh `npm install -g kitcrate` leaves the machine with the skill in
+place.
+
+- `scripts/postinstall.mjs` runs `dist/setup/postinstall.js`. It **exits 0 when the build is
+  missing**, because the same hook runs when a contributor installs dependencies in this repository,
+  before `dist/` exists, and a postinstall that throws fails the whole `npm install`. The skill is a
+  convenience; installing the tool comes first.
+- `src/setup/self-skill.ts` does the work: it compares every shipped file with the installed copy,
+  installs when nothing is there, and re-installs when the content differs. `installSkills` replaces
+  what it finds, so an upgrade updates in place rather than stacking a second copy.
+- **Only a global install installs the skill** (`npm_config_global === 'true'`). Adding kitcrate to a
+  project's dependencies says nothing about wanting a skill dropped into that project.
+- The comparison reads through the adapter, never the `skills` package directly. Detection looks at
+  the global listing and, failing that, the conventional `~/.agents/skills/kitcrate`, so a copy whose
+  lock entry is missing is still recognised rather than installed over.
+- `KITCRATE_NO_SELF_SKILL=1` turns it off. Any failure is one line on stderr and never nonzero.
+
 ### Caching the global listing
 
 Listing the **global** scope is the slowest thing kitcrate does: the `skills` package hashes every
