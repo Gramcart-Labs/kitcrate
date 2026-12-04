@@ -214,7 +214,10 @@ change to one that does.
    `kitcrate-lock.json`, each labelled with its scope, plus every repository among the globally
    installed skills — a global collection has no lockfile of its own, because `kitcrate-lock.json`
    always lives in the project that installed it. A collection named as the argument is used
-   without asking.
+   without asking: an **exact name** wins outright, a source or `owner/repo` match is used only when
+   it is the single one, and an unmatched name prints the close ones ("Did you mean") rather than
+   the whole list. The matching and the suggestion ranking are pure helpers in
+   `src/core/publish-targets.ts`.
 2. It clones the collection's repository into a temporary directory. **The user's working tree is
    never written to.** The local skills come from the collection's own scope: a project
    collection's skills are in the project's `.agents/skills`, a global one's in
@@ -285,7 +288,7 @@ TypeScript, strict mode, Node 20+, pnpm. Distributed on npm as `kitcrate` (binar
 
 ```
 src/
-  cli.ts          # entry and command dispatch
+  cli.ts          # entry and command dispatch (each command loads on demand)
   commands/       # add, install, update, remove, list, create, validate
   core/
     manifest.ts   # collection.json schema (zod)
