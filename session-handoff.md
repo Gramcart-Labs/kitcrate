@@ -336,3 +336,33 @@ Two things worth knowing for the next session:
   a human. Everything either side of it is tested.
 
 Not released: 0.1.4 would carry all of the above.
+
+## Next session: Mintlify is configured, not yet connected
+
+`docs/` is now a Mintlify site and CI gates it (`feat-035`, commits `8dccb83`, `cb4e4a7`).
+
+What is done, and verified:
+- `docs/docs.json` (theme `mint`, four nav groups) lists all nine pages; `docs/index.md` is the
+  landing page.
+- `mint validate` passes — **validation passed, build passed**. This includes the strict build, so
+  the site compiles, not just parses.
+- `node scripts/check-doc-links.mjs` → "Checked 9 doc pages: every relative link and anchor
+  resolves." Injecting a broken link or an unknown anchor exits 1.
+- `.github/workflows/docs.yml` runs both on docs changes.
+
+What is **not** done, because it needs the account holder:
+- The site is not deployed. Nothing is connected to a Mintlify project yet. Run `pnpm docs:dev` to
+  preview, then `npx mintlify signup` (or `login`) and point the Mintlify dashboard at
+  `Gramcart-Labs/kitcrate` with the docs directory set to `docs`. Deploy is then a push to `main`.
+- The Mintlify **MCP server returns 401** (OAuth not authorised), same as composio. So the
+  deployment settings, the site's link-rot check, and anything dashboard-side could not be read or
+  set from here. Re-authorise before relying on those tools.
+- Broken *external* links are never caught by the CLI — that is Mintlify's server-side link-rot
+  source check, which needs the deployment.
+
+Two facts worth keeping:
+- MDX parses like JSX. A bare `<https://...>` autolink and any `<placeholder>` outside backticks
+  fail the build. This bit two pages already.
+- `mint validate` discovers its config from the **current directory**. Run from the repo root it
+  passes vacuously with zero diagnostics, which looks identical to success. Always run it in `docs/`
+  (the `docs:validate` script does).
