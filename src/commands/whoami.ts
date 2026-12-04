@@ -1,8 +1,4 @@
-import {
-  authenticatedLogin,
-  isGitHubAuthenticated,
-  resolveGitHubToken,
-} from '../core/github-auth.js';
+import { readAccount } from '../core/github-auth.js';
 import type { CommandOptions } from '../core/options.js';
 
 /** Usage text for `kitcrate whoami`. */
@@ -17,9 +13,10 @@ Options:
 
 /** Handle the `kitcrate whoami` command. */
 export async function whoamiCommand(_argv: string[], options: CommandOptions): Promise<number> {
-  await resolveGitHubToken();
+  // One gh call answers both "are we signed in" and "as whom".
+  const account = await readAccount();
 
-  if (!(await isGitHubAuthenticated())) {
+  if (!account.authenticated) {
     if (options.json) {
       console.log(JSON.stringify({ loggedIn: false, login: null }, null, 2));
     } else {
@@ -28,7 +25,7 @@ export async function whoamiCommand(_argv: string[], options: CommandOptions): P
     return 1;
   }
 
-  const login = await authenticatedLogin();
+  const login = account.login;
   if (login === null) {
     // gh is authenticated but would not say as whom, so this run failed. The
     // JSON must say so too: `login: null` alone reads as "logged in, name

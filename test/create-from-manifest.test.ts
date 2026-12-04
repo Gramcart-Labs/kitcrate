@@ -38,7 +38,10 @@ case "$1" in
   auth) exit 0 ;;
   api)
     case "$2" in
-      user) echo "stub-user"; exit 0 ;;
+      user)
+        # A real gh fails this without a login; the fixture used to answer anyway.
+        [ "\${GH_STUB_LOGGED_IN:-1}" = "1" ] || exit 1
+        echo "stub-user"; exit 0 ;;
       user/orgs) printf '%s\\n' $GH_STUB_ORGS; exit 0 ;;
     esac
     exit 0 ;;

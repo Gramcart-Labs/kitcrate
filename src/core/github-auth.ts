@@ -13,6 +13,23 @@ export const GITHUB_HOST = 'github.com';
 /** Re-exported so a command shows the same page the flow was given. */
 export { VERIFICATION_URL as DEVICE_LOGIN_URL } from './github-oauth.js';
 
+/**
+ * The token store, created once per process. Creating it probes the OS keychain,
+ * which is tens of milliseconds, and the commands ask for it more than once.
+ */
+let storePromise: Promise<TokenStore> | undefined;
+
+/** The token store for this process, created on first use. */
+function tokenStore(): Promise<TokenStore> {
+  storePromise ??= createTokenStore();
+  return storePromise;
+}
+
+/** Forget the cached store. A test that swaps the keychain calls this. */
+export function resetTokenStoreCache(): void {
+  storePromise = undefined;
+}
+
 /** The token from the environment, which gh prefers over any stored login. */
 export function tokenFromEnvironment(): string | undefined {
   return process.env['GH_TOKEN'] ?? process.env['GITHUB_TOKEN'];
@@ -24,7 +41,7 @@ export function tokenFromEnvironment(): string | undefined {
  */
 export async function resolveGitHubToken(store?: TokenStore): Promise<string | undefined> {
   const token =
-    tokenFromEnvironment() ?? (await (store ?? (await createTokenStore())).read()) ?? undefined;
+    tokenFromEnvironment() ?? (await (store ?? (await tokenStore())).read()) ?? undefined;
   configureGitHubAuth(token);
   return token;
 }
@@ -35,7 +52,7 @@ export async function resolveGitHubToken(store?: TokenStore): Promise<string | u
  */
 export async function isGitHubAuthenticated(cwd?: string): Promise<boolean> {
   if (tokenFromEnvironment() !== undefined) return true;
-  if ((await (await createTokenStore()).read()) !== null) return true;
+  if ((await (await tokenStore()).read()) !== null) return true;
   return hasGitHubToken(GITHUB_HOST, cwd);
 }
 
@@ -80,7 +97,7 @@ export async function loginWithDeviceFlow(
   hooks: LoginHooks,
   options: { readonly oauth?: OAuthOptions; readonly store?: TokenStore } = {}
 ): Promise<LoginResult> {
-  const store = options.store ?? (await createTokenStore());
+  const store = options.store ?? (await tokenStore());
   const oauth = options.oauth ?? {};
 
   const code = await requestDeviceCode(oauth);
@@ -120,7 +137,7 @@ export async function loginWithDeviceFlow(
 
 /** Remove kitcrate's stored token. True when one was there. */
 export async function logoutStoredLogin(store?: TokenStore): Promise<boolean> {
-  const removed = await (store ?? (await createTokenStore())).remove();
+  const removed = await (store ?? (await tokenStore())).remove();
   configureGitHubAuth(tokenFromEnvironment());
   return removed;
 }
@@ -131,4 +148,40 @@ export function notLoggedInMessage(command: string): string {
     `kitcrate ${command} needs GitHub access, and no login is stored.\n` +
     `Sign in with \`kitcrate login\`, or set GH_TOKEN to a token you already have.`
   );
+}
+
+/** Who the gh calls act as, and whether GitHub is usable at all. */
+export interface GitHubAccount {
+  /** True when GitHub is usable: kitcrate holds a token, or gh has a login. */
+  readonly authenticated: boolean;
+  /** The account, when gh could name it. */
+  readonly login: string | null;
+}
+
+/**
+ * Ask GitHub once for the account, and derive "authenticated" from the same
+ * answer.
+ *
+ * `isGitHubAuthenticated()` and `authenticatedLogin()` spawn `gh` separately —
+ * `gh auth token` then `gh api user` — and both cost a process and a round trip,
+ * so a command asked twice paid twice. A successful `gh api user` is proof of
+ * both facts at once, so the common path is one call.
+ *
+ * Only when `gh api user` fails does it fall back to asking whether a login
+ * exists at all, which is the case that has to tell "not signed in" from
+ * "signed in but the account could not be read".
+ */
+export async function readAccount(cwd?: string): Promise<GitHubAccount> {
+  const token = await resolveGitHubToken();
+
+  const login = await authenticatedLogin(cwd);
+  if (login !== null) return { authenticated: true, login };
+
+  // We hold a token, so a failed read is "signed in but unreadable", not "not
+  // signed in" — no second gh call needed to know that.
+  if (token !== undefined) return { authenticated: true, login: null };
+
+  // No token of our own: gh may still hold a login it will not name. Ask the
+  // cheaper question only on this failure path.
+  return { authenticated: await hasGitHubToken(GITHUB_HOST, cwd), login: null };
 }

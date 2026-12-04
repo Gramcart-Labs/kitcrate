@@ -2,12 +2,10 @@ import { spawn } from 'child_process';
 import { createInterface } from 'readline';
 import { confirm, isCancel } from '@clack/prompts';
 import {
-  authenticatedLogin,
   canPrompt,
-  isGitHubAuthenticated,
   loginWithDeviceFlow,
   notLoggedInMessage,
-  resolveGitHubToken,
+  readAccount,
 } from '../core/github-auth.js';
 import type { CommandOptions } from '../core/options.js';
 
@@ -35,10 +33,10 @@ export const askConfirm: AskConfirm = (message, initialValue) => confirm({ messa
 /** Handle the `kitcrate login` command. */
 export async function loginCommand(_argv: string[], options: CommandOptions): Promise<number> {
   const cwd = process.cwd();
-  await resolveGitHubToken();
+  const account = await readAccount(cwd);
 
-  if (await isGitHubAuthenticated(cwd)) {
-    const login = await authenticatedLogin(cwd);
+  if (account.authenticated) {
+    const login = account.login;
     if (login !== null) {
       if (options.json) console.log(JSON.stringify({ loggedIn: true, login }, null, 2));
       else console.log(`Already logged in to GitHub as ${login}.`);
@@ -179,8 +177,10 @@ export async function ensureGitHubLogin(
   options: CommandOptions,
   ask: AskConfirm = askConfirm
 ): Promise<boolean> {
-  await resolveGitHubToken();
-  if (await isGitHubAuthenticated()) return true;
+  // The gate runs on every create and publish, so it asks once: a named
+  // account proves both that GitHub is usable and who we are.
+  const account = await readAccount();
+  if (account.authenticated) return true;
 
   if (options.yes || options.json || !canPrompt()) {
     console.error(notLoggedInMessage(command));

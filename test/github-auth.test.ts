@@ -25,7 +25,11 @@ case "$1" in
     exit 1 ;;
   api)
     case "$2" in
-      user) [ "\${GH_STUB_API_USER_FAILS:-0}" != "1" ] && echo "stub-user" || exit 1 ;;
+      user)
+        # A real gh only answers this when signed in: with no login there is no
+        # token for it to use, so it fails the same way the token check does.
+        [ "\${GH_STUB_LOGGED_IN:-1}" = "1" ] || exit 1
+        [ "\${GH_STUB_API_USER_FAILS:-0}" != "1" ] && echo "stub-user" || exit 1 ;;
     esac
     exit 0 ;;
 esac

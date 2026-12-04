@@ -1,4 +1,6 @@
-import { execFile } from 'child_process';
+import { constants } from 'node:fs';
+import { access } from 'node:fs/promises';
+import { delimiter, join } from 'node:path';
 
 /**
  * An external program kitcrate shells out to. kitcrate does not reimplement
@@ -60,14 +62,31 @@ const COMMAND_TOOLS: Record<string, readonly Tool[]> = {
 };
 
 /** True when a program of this name answers on PATH. */
-export function hasTool(tool: Tool): Promise<boolean> {
-  // `--version` answers for both programs, never touches the network, and never
-  // depends on a repository, so it is safe to run anywhere and cheap.
-  return new Promise((resolve) => {
-    execFile(tool, ['--version'], { encoding: 'utf8', timeout: 10_000 }, (error) => {
-      resolve(error === null);
-    });
-  });
+export async function hasTool(tool: Tool): Promise<boolean> {
+  // Look for an executable on PATH rather than running `<tool> --version`.
+  // Spawning gh to ask its version costs ~95 ms on this machine, and the same
+  // answer is a handful of stat calls. The question is only "can we start it",
+  // which is exactly "is there an executable of that name on PATH".
+  const path = process.env['PATH'];
+  if (path === undefined || path === '') return false;
+
+  for (const dir of path.split(delimiter)) {
+    if (dir === '') continue;
+    for (const candidate of executableNames(tool)) {
+      try {
+        await access(join(dir, candidate), constants.X_OK);
+        return true;
+      } catch {
+        // Not here, or not executable: try the next name, then the next dir.
+      }
+    }
+  }
+  return false;
+}
+
+/** The file names a tool answers to: `gh` is `gh.exe` on Windows, and so on. */
+function executableNames(tool: Tool): readonly string[] {
+  return process.platform === 'win32' ? [`${tool}.exe`, `${tool}.cmd`, `${tool}.bat`] : [tool];
 }
 
 /** What a preflight found: the tools that are there, and the ones that are not. */
