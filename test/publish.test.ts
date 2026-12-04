@@ -548,6 +548,81 @@ describe('publishCommand', () => {
     expect((JSON.parse(stdout) as { collection: string }).collection).toBe('web-security');
   });
 
+  it('publishes the collection named and leaves the other one alone', async () => {
+    // Two collections pointing at *different* repositories, so which one was
+    // published is visible in the remotes: the earlier test used one repo for
+    // both, so it could not tell them apart.
+    const otherRemote = join(root, 'design-remote');
+    const otherBare = join(root, 'design.git');
+    await writeSkill(join(otherRemote, '.agents', 'skills', 'solo'), 'solo');
+    await writeFile(
+      join(otherRemote, 'collection.json'),
+      JSON.stringify(
+        {
+          name: 'design-system',
+          version: '0.1.0',
+          description: 'Design skills',
+          skills: [{ source: '.', skill: 'solo' }],
+        },
+        null,
+        2
+      ) + '\n',
+      'utf8'
+    );
+    await git(['init'], otherRemote);
+    await git(['add', '--', 'collection.json', '.agents'], otherRemote);
+    await git(['commit', '-m', 'chore: initial collection design-system v0.1.0'], otherRemote);
+    await git(['tag', 'v0.1.0'], otherRemote);
+    await git(['clone', '--bare', otherRemote, otherBare]);
+    await git(['remote', 'add', 'origin', otherBare], otherRemote);
+
+    // A second insteadOf, so both collection repositories are reachable locally.
+    process.env['GIT_CONFIG_COUNT'] = '2';
+    process.env['GIT_CONFIG_KEY_1'] = `url.${otherBare}.insteadOf`;
+    process.env['GIT_CONFIG_VALUE_1'] = 'https://github.com/acme/design-system.git';
+
+    // Both collections in the lockfile, and 'solo' installed too.
+    const lock = JSON.parse(await readFile(join(projectDir, 'kitcrate-lock.json'), 'utf8')) as {
+      collections: Record<string, unknown>;
+    };
+    lock.collections['design-system'] = {
+      source: 'github:acme/design-system',
+      ref: 'master',
+      commit: 'abc123',
+      manifestHash: 'sha256-abc',
+      skills: ['solo'],
+      preexisting: [],
+      scope: 'project',
+    };
+    await writeFile(
+      join(projectDir, 'kitcrate-lock.json'),
+      JSON.stringify(lock, null, 2) + '\n',
+      'utf8'
+    );
+    await writeSkill(join(projectDir, '.agents', 'skills', 'solo'), 'solo');
+    vi.spyOn(adapter, 'listInstalledSkills').mockImplementation(async (options = {}) => {
+      if (options.scope === 'global') return [];
+      const skills = join(projectDir, '.agents', 'skills');
+      return ['alpha', 'gamma', 'solo'].map((name) =>
+        installedIn('project', name, join(skills, name))
+      );
+    });
+
+    const webBefore = (await git(['--git-dir', otherBare, 'rev-parse', 'HEAD'])).stdout.trim();
+    const origBefore = (await git(['--git-dir', bare, 'rev-parse', 'HEAD'])).stdout.trim();
+
+    const { code, stdout, stderr } = await runPublish(['design-system']);
+
+    expect(code, stderr).toBe(0);
+    expect((JSON.parse(stdout) as { collection: string }).collection).toBe('design-system');
+
+    // The named collection's repository moved; the other one did not.
+    const otherAfter = (await git(['--git-dir', otherBare, 'rev-parse', 'HEAD'])).stdout.trim();
+    const origAfter = (await git(['--git-dir', bare, 'rev-parse', 'HEAD'])).stdout.trim();
+    expect(otherAfter).not.toBe(webBefore);
+    expect(origAfter).toBe(origBefore);
+  });
+
   it('refuses a name that is not an installed collection', async () => {
     stubProjectSkills();
 
