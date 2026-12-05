@@ -529,3 +529,15 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   `repos/Gramcart-Labs/kitcrate/contents/docs/reference.md` carries the new
   table. `AGENTS.md` no longer claims the guides are unpublished and records the
   read/`forEdit` trap and the MCP gateway workaround.
+
+- Docs theme: white page background with a single `#1F38C4` accent, and black in
+  dark mode with the same accent (`docs/docs.json`, commit `78ba92e`). `colors`
+  was three different hues — `#58a6ff` primary, `#3fb950` light, `#a371f7` dark —
+  so emphasis changed colour with the theme; all three now carry the accent, and
+  `background.color` is `#FFFFFF` light and `#000000` dark. Verified on the
+  served page rather than in the dashboard: a cache-busted fetch of
+  `https://kitcrate.mintlify.app/` carries `--primary: 31 56 196` (all three
+  primary variables), `--background-light: 255 255 255` and
+  `--background-dark: 0 0 0`, and the embedded config shows the new `colors` and
+  `background`. The first fetch after the deploy still returned the old
+  `#58a6ff`, which is the same stale-edge trap the docs update hit.
