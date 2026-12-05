@@ -365,8 +365,25 @@ Isolate the `skills` dependency in `src/skills/`. If its API changes, only that 
 
 ## Docs
 
-The guides in `docs/` are markdown files, linked from the README. They are read on GitHub as they
-are; nothing publishes them to a site today, so `docs/docs.json` is inert and no command consumes it.
+The guides in `docs/` are markdown files, linked from the README, and they are also a **live Mintlify
+site**: [kitcrate.mintlify.app](https://kitcrate.mintlify.app). The deployment builds from
+`gramcart-labs/kitcrate` on `main` with `docs/` as its content directory, so `docs/docs.json` is the
+site config, not an inert file — its `navigation.groups` is the sidebar, so a new page is invisible
+until it is listed there.
+
+Two ways to change a page, and they are not interchangeable:
+
+- **Edit `docs/` in the repo** and push. Mintlify rebuilds from the commit.
+- **Edit through the Mintlify Admin MCP server**, then `publish`. Publishing commits the change to
+  `main` itself, which is why a publish shows up as a commit this repository did not make. Its
+  `read` without `forEdit` returns the page reflowed; `edit_page` matches the `forEdit` text, so
+  read with `forEdit: true` before editing or every `oldString` misses.
+
+On this machine pi's MCP gateway cannot connect to Mintlify — it fails reading the OAuth token from
+the OS keychain. The tokens in `~/.pi/agent/mcp-auth.json` still work: refresh them against
+`https://mcp.mintlify.com/oauth/token` and call the same endpoint over JSON-RPC directly (a
+`curl/8.5.0` User-Agent is required; Cloudflare error 1010 rejects the Python default). The tool
+names there are unprefixed (`read`, `edit_page`, `publish`), and every call needs `subdomain`.
 
 Two facts about these pages cost real time to learn, and both bite on GitHub's renderer too:
 

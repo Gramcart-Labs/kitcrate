@@ -506,3 +506,26 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   3. One `HTTP 200` was read as "the connection works" four minutes before the token expired.
      Definition of Done now requires comparing a credential's expiry to now.
   `init.sh` green at 340 tests.
+
+- Docs site brought in line with the CLI and published
+  (`https://kitcrate.mintlify.app`, commit `06c6767` on `main`). The deployment
+  builds from `gramcart-labs/kitcrate` `main` with `docs/` as its content
+  directory, so the pages that were served were the repo's, and the repo's had
+  drifted. Seventeen edits across seven pages: `--version` and its dispatcher
+  row, the generated remote name (`kitcrate`, `kitcrate-2`, …) instead of "stops
+  when origin and github are taken", `publish` matching by exact name with
+  near-miss suggestions and the global-scope fallback, `--version` noted in
+  "what each command needs", the shipped Agent Skill on a global install, the
+  seven real environment variables replacing "no kitcrate-specific environment
+  variable exists", the config and cache directories in the on-disk layout, the
+  token story replacing "kitcrate never stores a token" in security and
+  troubleshooting, and the cache in the slow-listing entry.
+
+  Verified against the remote, not the tool: `deployment_status` returned
+  `live: true` for `06c6767`, every marker was fetched back from
+  `https://kitcrate.mintlify.app/<page>.md` with `Cache-Control: no-cache`
+  (a plain fetch served a stale CDN copy of `reference.md`, which is how one
+  wrong conclusion was nearly recorded), and `gh api` on
+  `repos/Gramcart-Labs/kitcrate/contents/docs/reference.md` carries the new
+  table. `AGENTS.md` no longer claims the guides are unpublished and records the
+  read/`forEdit` trap and the MCP gateway workaround.

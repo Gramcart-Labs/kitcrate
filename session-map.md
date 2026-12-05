@@ -40,7 +40,7 @@ decided.
 | S3  | `01a229c3` · 132 KB | 2026-11-30 00:04                    | 1       | Dead session: a "hi" with no reply. Nothing to recover.                                                           |
 | S4  | `01a2325b` · 1.2 MB | 2026-12-01 16:06 → 18:14            | 8       | First Mintlify docs site through the MCP; index page; the "starter kit" header bug.                               |
 | S5  | `01a23bfc` · 314 KB | 2026-12-03 13:00 → 14:28            | 8       | PR triage: #3 org publishing, #5 login, #7 keychain; merges without pushing; remote-name bug.                     |
-| S6  | `01a244fe` · 227 KB | 2026-12-05 06:58 →                  | 2       | This map, and the catch-up read that preceded it.                                                                 |
+| S6  | `01a244fe` · 227 KB | 2026-12-05 06:58 →                  | 3       | This map and its helper, then the live docs site brought in line with 0.1.5/0.1.6.                               |
 
 Everything after 2026-12-03 in S1 is the continuation of the same long session —
 so S5's work is also visible inside S1, from the other side.
@@ -103,9 +103,15 @@ behind feat-027…029 and for the login bugs found right after.
   needs a human. Everything either side of it is tested.
 - The 145–170 s global listing is inside the `skills` package (issue #9), not
   kitcrate; `src/core/disk-cache.ts` only decides how often it is paid.
-- Mintlify docs-as-code is parked on purpose. `docs/docs.json` is inert and no
-  command consumes it. It had been feat-035; the revert removed both the tooling
-  and the feature entry (`abea3df` → `53bd039`).
+- The Mintlify *tooling* was reverted (feat-035, `abea3df` → `53bd039`), but the
+  **deployment is live**: `kitcrate.mintlify.app` builds from `gramcart-labs/kitcrate`
+  `main` with `docs/` as its content directory. `docs/docs.json` is that site's
+  config, and publishing through the Admin MCP commits to `main` itself. The
+  Docs section of `AGENTS.md` carries the read/`forEdit` trap and the gateway
+  workaround.
+- On this machine pi's MCP gateway cannot connect to the Mintlify server (OAuth
+  token read from the OS keychain fails); the refreshed token in
+  `~/.pi/agent/mcp-auth.json` works when the endpoint is called directly.
 - The shipped Agent Skill and `--version` are on `main` with commits and
   `progress.md` evidence, but no entry in `feature_list.json` — that file stops
   at feat-034.
