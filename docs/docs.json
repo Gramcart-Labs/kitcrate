@@ -4,9 +4,9 @@
   "description": "Collections of agent skills: publish, install, update, and remove them from git repositories.",
   "theme": "mint",
   "colors": {
-    "primary": "#58a6ff",
-    "light": "#3fb950",
-    "dark": "#a371f7"
+    "primary": "#1F38C4",
+    "light": "#1F38C4",
+    "dark": "#1F38C4"
   },
   "navigation": {
     "groups": [
@@ -44,6 +44,12 @@
   "footer": {
     "socials": {
       "github": "https://github.com/Gramcart-Labs/kitcrate"
+    }
+  },
+  "background": {
+    "color": {
+      "light": "#FFFFFF",
+      "dark": "#000000"
     }
   }
 }
