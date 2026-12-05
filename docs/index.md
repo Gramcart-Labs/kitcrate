@@ -7,8 +7,7 @@ kitcrate is a collections layer on top of [Vercel Labs' `skills` CLI](https://gi
 The `skills` CLI installs one skill at a time; kitcrate lets you publish a set of skills together as a
 *collection*, install the whole set into a project with one command, and keep it updated.
 
-Git is the backend. There is no server and no registry — a collection is a repository, and GitHub
-access goes through the [`gh` CLI](https://cli.github.com/) rather than a token kitcrate holds.
+Git is the backend. There is no server and no registry — a collection is a repository, and GitHub access goes through the [`gh` CLI](https://cli.github.com/), signed in either by `kitcrate login` or by `gh` itself.
 
 ## Contents
 
@@ -48,5 +47,4 @@ npx kitcrate create                          # publish a brand-new collection
 npx kitcrate publish                         # push a change to a collection that already exists
 ```
 
-The full set is `add`, `install`, `update`, `remove`, `list`, `validate`, `create`, `publish` — see
-[Commands](commands.md).
+The full set is `add`, `install`, `update`, `remove`, `list`, `validate`, `create`, `publish`, plus the three sign-in commands `login`, `logout`, and `whoami` — see [Commands](commands.md). A global install also drops an Agent Skill into `~/.agents/skills/kitcrate` that teaches a coding agent to use the CLI.

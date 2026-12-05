@@ -104,19 +104,25 @@ No stack trace is printed for `1` unless `--debug` is given.
 
 | Variable | Effect |
 |---|---|
+| `KITCRATE_NO_CACHE=1` | Bypass the cache in front of the global skill listing and pay for the scan every time. |
+| `KITCRATE_CACHE_TTL_MS` | How long a cached global listing stays usable, in milliseconds. Default `3600000`, one hour. |
+| `KITCRATE_NO_SELF_SKILL=1` | Do not install the Agent Skill that ships with kitcrate. |
+| `KITCRATE_CONFIG_DIR` | Directory for the stored token and kitcrate's own settings. Setting it also forces the private file instead of the keychain, which is what a headless machine wants. Defaults to `$XDG_CONFIG_HOME/kitcrate`, else `~/.config/kitcrate`. |
+| `KITCRATE_GITHUB_CLIENT_ID` | The GitHub App client id the device flow signs in with. Public by design — the flow never sends a client secret — and overridable to run kitcrate against an app of your own. |
+| `GH_TOKEN`, `GITHUB_TOKEN` | What `gh` and `git` authenticate with, and what kitcrate reads first. A token here wins over the one `kitcrate login` stored, which is the usual reason a fresh login appears to be ignored. |
 | `DISABLE_TELEMETRY=1` | Honoured by the `skills` package. kitcrate sends no telemetry of its own. |
 | `DO_NOT_TRACK=1` | Same. |
 | `XDG_STATE_HOME` | Where the global `skills` lockfile lives, under `skills/`. |
-| `HOME` | Base for `~/.agents/skills` and the global lockfile. |
+| `XDG_CACHE_HOME` | Base for kitcrate's cache directory, under `kitcrate/`. Defaults to `~/.cache`. |
+| `HOME` | Base for `~/.agents/skills`, the global lockfile, and the default cache and config directories. |
 
-No kitcrate-specific environment variable exists. There is no token variable: GitHub access is `gh`'s,
-read from `gh`'s own credential store.
+The two cache variables matter because listing the global scope is the slowest thing kitcrate does: the `skills` package measures every skill once for every agent that holds it, which costs seconds on a small machine and minutes on a large one. The cache entry is used only while a fingerprint of the lockfiles and of every agent's skills directory still matches, so adding or removing a skill invalidates it, and the lifetime catches an edit that touches no directory at all.
 
 ## On-disk layout
 
 A consuming project:
 
-```
+```text
 my-project/
   .agents/
     skills/
@@ -128,7 +134,7 @@ my-project/
 
 A collection repository:
 
-```
+```text
 my-skills/
   collection.json
   .gitignore                <- written by kitcrate create
@@ -139,6 +145,18 @@ my-skills/
 
 A global install puts the skills under `~/.agents/skills/` instead, and leaves both lockfiles in the
 project that asked for them.
+
+kitcrate's own state, outside any project:
+
+```text
+~/.config/kitcrate/
+  credentials.json         <- only when the machine has no usable keychain; mode 0600
+
+~/.cache/kitcrate/
+  <entry>.json             <- the cached global listing, valid while its fingerprint matches
+```
+
+Both directories honour `XDG_CONFIG_HOME` and `XDG_CACHE_HOME`, and `KITCRATE_CONFIG_DIR` overrides the first outright.
 
 ## Temporary directories
 
@@ -173,7 +191,7 @@ on a later run. A tag on any other commit is left alone.
 
 Names are lowercase, alphanumeric, with hyphens between segments:
 
-```
+```text
 ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
 ```
 

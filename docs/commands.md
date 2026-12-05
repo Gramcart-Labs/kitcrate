@@ -7,8 +7,7 @@ description: "Every command, its arguments, its options, and what it changes."
 kitcrate <command> [args]
 ```
 
-Every command answers `--help` (or `-h`) with its usage, and works on a piped, non-interactive run.
-Run `kitcrate <command> --help` for the same text from the CLI.
+Every command answers `--help` (or `-h`) with its usage, and works on a piped, non-interactive run. Run `kitcrate <command> --help` for the same text from the CLI. `kitcrate --version` (or `-v`) prints the version and exits.
 
 ## Global options
 
@@ -21,6 +20,7 @@ Run `kitcrate <command> --help` for the same text from the CLI.
 | `--debug` | Print a stack trace on error instead of a one-line message. |
 | `--allow-secrets` | Accepted and ignored. Secret findings never block a publish; the flag remains so older scripts keep working. |
 | `--help`, `-h` | Command-specific usage. Answered by the dispatcher, so it never reaches a command as an argument. |
+| `--version`, `-v` | Print the version and exit. Answered by the dispatcher too, so nothing loads to answer it. |
 
 `--org` takes the organization's login either as its own argument (`--org acme`) or after an equals
 sign (`--org=acme`). Any other command refuses it: only `create` publishes a new repository, so a
@@ -39,7 +39,7 @@ get it.
 | `login`, `logout`, `whoami` | `gh` |
 | `list`, `validate` | neither |
 
-`--help` works without either tool.
+`--help` and `--version` work without either tool.
 
 ## Signing in to GitHub
 
@@ -149,7 +149,7 @@ npx kitcrate list
 npx kitcrate list --json
 ```
 
-```
+```text
 design-stack (acme/design-stack)
 
 Skills:
@@ -267,8 +267,7 @@ npx kitcrate create --org acme                   # publish under the acme organi
   index.
 - Credential files are unstaged, so they stay on disk and never reach the remote. Secret findings are
   reported and do not block the publish.
-- Picks a free remote name: `origin` if it is free, else `github`. Never renames or removes yours. If
-  both are taken, it stops before the commit.
+- Picks a free remote name: `origin` if it is free, else `github`, else a generated `kitcrate`, `kitcrate-2`, … — the first one not in use. Your remotes are never renamed or removed, and a generated name is reported in the output, so a new repository that is not on `origin` is never a surprise.
 - Tags the new repository with the `kitcrate-collection` topic, so a repository that holds a
   `collection.json` can be told apart from an ordinary skill repository. `gh` refusing the topic is
   reported and does not fail the publish. See [Publishing changes](publishing-changes.md).
@@ -287,7 +286,7 @@ npx kitcrate publish web-security --yes
 
 | Argument | Meaning |
 |---|---|
-| `[name]` | The collection to publish. Omitted means ask. |
+| `[name]` | The collection to publish. Omitted means ask. An exact name wins outright, a source or `owner/repo` match is used only when it is the single one, and a name that matches nothing prints the close ones ("Did you mean") instead of the whole list. |
 
 - Candidates are every collection in `kitcrate-lock.json` (labelled with its scope) plus every
   repository among the globally installed skills.
@@ -295,6 +294,7 @@ npx kitcrate publish web-security --yes
   written to.**
 - Offers the installed skills it does not already list, with the same picker `create` uses, and
   copies the chosen ones in as `.` members.
+- When the collection's own scope has nothing new to offer, the picker falls back to the **globally** installed skills. Only when a person can choose: under `--yes` or `--json` every offered candidate is taken, so the whole global scope is never swept in. A skill the collection already carries is never offered, wherever it was found.
 - Copies local changes to members whose source is `.`; for a member served by another repository it
   reports the difference instead, along with where to commit it. See
   [Publishing changes](publishing-changes.md).

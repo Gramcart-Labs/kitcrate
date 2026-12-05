@@ -5,7 +5,7 @@ description: "The failures you are likely to hit, what each one means, and what 
 
 ## kitcrate refuses to start: a tool is missing
 
-```
+```text
 kitcrate create cannot run:
   - git: `kitcrate create` needs it to commit the collection and tag its release
     Install it from https://git-scm.com/downloads, then retry.
@@ -34,12 +34,17 @@ where the publishing tools are not set up.
 
 ## `gh auth status` fails, or "Failed to create GitHub repo"
 
-kitcrate does not hold a token. Everything GitHub-side is `gh`'s own authentication.
+kitcrate talks to GitHub through `gh`, so it needs a login — either one kitcrate stored, or `gh`'s own.
 
 ```sh
+npx kitcrate whoami    # the account kitcrate acts as; exits 1 when there is none
+npx kitcrate login     # device flow; no gh login needed first
+# or keep gh's own login instead
 gh auth status
 gh auth login
 ```
+
+A login that ends with a keychain error — `Secret Service`, `Couldn't access platform storage` — means the machine had no usable keychain. kitcrate falls back to `~/.config/kitcrate/credentials.json` with `0600` permissions and reports when it did, so the login still succeeds and `whoami` names the account. If a login seems to be ignored, check `GH_TOKEN` and `GITHUB_TOKEN` first: they win over the stored token, because they are what `gh` itself honours.
 
 If `gh` works but the repository is on an organisation, check that the token carries the `repo`
 scope and that you may push there:
@@ -53,7 +58,7 @@ non-GitHub source) publishes to a new repository under your account instead.
 
 ## `kitcrate publish`: nothing happened
 
-```
+```text
 Nothing to publish: web-security v0.1.1 is up to date.
 ```
 
@@ -67,7 +72,7 @@ No skill was added and no member changed, so there was no release to make. Check
 
 ## `kitcrate publish`: "left alone", with a reason
 
-```
+```text
 left alone:
   - xss-review: its manifest source is acme/web-security, so consumers install it
     from that repository. ...
@@ -154,11 +159,7 @@ A member with `source: "."` resolves beside the manifest itself and never touche
 
 ## `kitcrate list` is slow
 
-Reading the **global** scope is the expensive half — it measures a copy of every skill for every agent
-on the machine, and costs seconds where the project scope costs milliseconds. `kitcrate list`
-reads only the scopes your collections actually use, so a project-only project does not pay for the
-global scan. If you do have a global collection, the spinner covers the wait; `--json` runs are
-skipped by design.
+Reading the **global** scope is the expensive half — it measures a copy of every skill for every agent on the machine, and costs seconds where the project scope costs milliseconds. `kitcrate list` reads only the scopes your collections actually use, so a project-only project does not pay for the global scan. If you do have a global collection, the answer is cached, so the slow path is the first run rather than every run. An entry is used only while a fingerprint of the lockfiles and of every agent's skills directory still matches, and it expires after an hour regardless, which is what catches an edit that touches no directory. `KITCRATE_CACHE_TTL_MS` sets that lifetime, `KITCRATE_NO_CACHE=1` bypasses the cache when you want the true cost, the spinner covers the first wait, and `--json` runs skip the spinner by design.
 
 ## I deleted a skill and `kitcrate remove` reported it
 

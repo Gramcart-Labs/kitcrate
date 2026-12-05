@@ -7,14 +7,14 @@ description: "Install kitcrate, install your first collection, keep it up to dat
 
 - **Node.js `>=22.20.0`.** kitcrate depends on the `skills` package, which requires this.
 - **`git`** on `PATH` — kitcrate shells out to it rather than reimplementing it.
-- **`gh`** ([GitHub CLI](https://cli.github.com)) on `PATH`, authenticated — needed by `create` and
-  `publish`.
+- **`gh`** ([GitHub CLI](https://cli.github.com)) on `PATH`, authenticated — needed by `create`, `publish`, and the sign-in commands. Either `gh auth login` or `kitcrate login` provides that login.
 
 kitcrate checks for these before a command does any work, and says which one is missing and how to
 get it. `kitcrate list` and `kitcrate validate` need neither.
 
 ```sh
-gh auth status
+npx kitcrate whoami    # the account kitcrate acts as, or exit 1 when there is none
+npx kitcrate login     # GitHub's device flow; does not need a gh login first
 ```
 
 ## Install
@@ -24,6 +24,8 @@ npm install -g kitcrate
 # or
 pnpm add -g kitcrate
 ```
+
+A **global** install also installs the Agent Skill that teaches a coding agent to use this CLI: it lands in `~/.agents/skills/kitcrate`, and a later install updates it in place rather than adding a second copy. Adding kitcrate to a project's dependencies does not install it, because that says nothing about wanting a skill in that project. `KITCRATE_NO_SELF_SKILL=1` opts out.
 
 ## Install a collection
 
@@ -64,7 +66,7 @@ npx kitcrate list
 
 One block per collection you installed, with its skills beneath it:
 
-```
+```text
 web-security (acme/web-security)
 
 Skills:

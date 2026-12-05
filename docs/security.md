@@ -77,12 +77,13 @@ program the install runs.
 Scripts that are *part of* a skill are still scripts that agent may later run. That is why the trust
 prompt lists them: the author is being told what is being installed, not that it has been executed.
 
-## Auth is `gh`'s job
+## GitHub access: `gh`, and the token kitcrate stores for it
 
-kitcrate never stores a token. It shells out to `gh`, which holds its own credentials in its own
-store, and to plain `git` with the credentials git already has. Nothing kitcrate writes — the lockfile,
-a manifest, its output — carries a credential. Which is also why `gh auth status` has to be clean
-before `create` or `publish` can reach GitHub.
+kitcrate talks to GitHub through `gh`, and can sign `gh` in itself. `kitcrate login` runs GitHub's OAuth device flow with kitcrate's GitHub App client id — a public identifier, since the flow never sends a client secret — and stores the resulting token in your system keychain through `@napi-rs/keyring`. When the machine has no usable keychain (a locked Secret Service, no session, or none at all), the token goes to `~/.config/kitcrate/credentials.json` with `0600` permissions, and the login says so instead of failing.
+
+The token reaches `gh` as `GH_TOKEN` and `git` through a credential helper that reads it from the environment, so it never appears on a command line or in a process listing. A `GH_TOKEN` or `GITHUB_TOKEN` already in the environment wins, because that is what `gh` itself uses. `kitcrate logout` removes only the token kitcrate stored, does not revoke it on GitHub, and says so when an environment variable is still in play.
+
+Nothing kitcrate writes **into a project** — the lockfile, a manifest, its output — carries a credential. The one credential it holds lives in the keychain or the `0600` file, never in the repository. Revoke it at [github.com/settings/applications](https://github.com/settings/applications).
 
 ## Publishing never deletes
 

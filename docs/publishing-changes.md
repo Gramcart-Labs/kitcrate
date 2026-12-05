@@ -30,8 +30,7 @@ npx kitcrate publish web-security --yes    # take every new skill, don't ask
    place to build the next one, so the release is built from the default branch instead and the
    command says so.
 4. **Compares the local skills with the collection.** It finds two things:
-   - installed skills the collection does not list yet — **new members**, offered in the same
-     picker `create` uses (names only, an empty box that becomes a green tick, nothing pre-ticked);
+   - installed skills the collection does not list yet — **new members**, offered in the same picker `create` uses (names only, an empty box that becomes a green tick, nothing pre-ticked); when the collection's own scope has nothing new, the globally installed skills are the next place it looks. Only when a person can choose: under `--yes`, `--json`, or a non-TTY run every offered candidate is taken, so the whole global scope is never swept in;
    - existing members whose local folder differs from their folder in the repository — **local
      changes**.
 5. **Copies both into the clone.** A picked skill becomes a member with `source: "."`, meaning "this
@@ -48,7 +47,7 @@ repository**. Rewriting its folder inside the collection repository would change
 they never read it from there. So `publish` reports those differences instead of copying them, naming
 the file that differs and the repository the change belongs in:
 
-```
+```text
 left alone:
   - xss-review: its manifest source is acme/web-security, so consumers install it
     from that repository. Commit the change there (xss-review/references/notes.md in
@@ -70,9 +69,7 @@ gh api repos/{owner}/{repo} --jq .permissions.push
 | `true` | The collection's own repository, on the branch you installed from. Your `origin` is left alone. |
 | `false`, or the source is not a GitHub repository | A **new** repository under your own GitHub account, named after the collection, **private** unless you explicitly ask for public. |
 
-In the second case the old repository stays as `origin` in the clone and the new one is added under a
-free name: `github` when `origin` is taken. kitcrate never renames or removes a remote that was
-already there; if both names are taken it stops before committing anything.
+In the second case the old repository stays as `origin` in the clone and the new one is added under a free name: `github` when `origin` is taken, and a generated `kitcrate`, `kitcrate-2`, … when both are. kitcrate never renames or removes a remote that was already there, and it reports the name it chose — a new repository that is not on `origin` is stated rather than left to be discovered.
 
 ## Every new repository is tagged as a collection
 
