@@ -564,3 +564,8 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   `writing-a-collection` targets exists on `/commands` (`id="kitcrate-create-path"`).
   The first fetch after the deploy still served the old hrefs, because the edge
   cache is the one thing here that is not a rebuild.
+
+- Changelog: the unreleased 0.1.6 section is gone (`3766d36`), and the two
+  sentences that introduced an unreleased section went with it, since every
+  version listed is now one the registry serves. Served page checked
+  cache-busted: `0.1.6` appears nowhere, `0.1.0`–`0.1.5` remain.
