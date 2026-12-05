@@ -1,0 +1,70 @@
+---
+title: "Changelog"
+sidebarTitle: "Changelog"
+description: "Every published version of kitcrate and what it carries, newest first, including what is on main and not on npm yet."
+---
+
+The versions below are what `npm install -g kitcrate` resolves to. A section marked unreleased is on `main` and not published yet; installing it means building from the repository.
+
+<Update label="0.1.6" description="Unreleased">
+
+- `kitcrate --version` (or `-v`) prints the version, read from the `package.json` beside the build rather than hardcoded.
+- The package carries an Agent Skill that teaches a coding agent to use the CLI. A global install puts it in `~/.agents/skills/kitcrate`, and a later install updates it in place instead of adding a second copy; `KITCRATE_NO_SELF_SKILL=1` opts out.
+- `kitcrate list` groups by collection: the collection and its source, the skills it brought, then the agents they reach, instead of one entry per skill.
+- `kitcrate publish` names the collection in its progress line, matches an exact name and suggests near ones when nothing matches, and offers globally installed skills when the collection's own scope has nothing new. Under `--yes` or `--json` no candidates from the global scope are taken silently.
+- The global skill listing is cached behind a fingerprint of the lockfiles and of every agent's skills directory, so the slow path is the first run rather than every run. `KITCRATE_NO_CACHE=1` bypasses the cache; `KITCRATE_CACHE_TTL_MS` sets its lifetime.
+
+</Update>
+
+<Update label="0.1.5" description="December 4, 2026">
+
+- `kitcrate publish <name>` takes the collection as an argument; a name that matches nothing suggests the close ones rather than printing the whole list.
+- The whole run got faster. Commands load on demand instead of all eleven at startup, the build splits into one chunk per command (`--help` 270 ms → about 65 ms, `list` about 300 ms → about 160 ms), the tool check resolves binaries on `PATH` instead of starting them, and `publish` answers from the lockfile rather than scanning every installed skill (196 s → 255 ms for a named collection).
+
+</Update>
+
+<Update label="0.1.4" description="December 3, 2026">
+
+- `kitcrate create --org <org-name>` publishes under an organization, and `publish` creates its new repository there too when it cannot push to the collection's own.
+- Every new collection repository is tagged with the `kitcrate-collection` topic.
+- `kitcrate login`, `logout`, and `whoami` sign GitHub in through the device flow with kitcrate's own client id, and the publishing commands gate on the login. The token lives in the OS keychain, or in a `0600` file when the machine has no usable one.
+- Every published collection gets a `README.md` with the install command at the top, its members and their sources, and its description as the repository's About.
+- A new repository is published under a generated remote name (`kitcrate`, `kitcrate-2`, …) instead of refusing when `origin` and `github` are both taken.
+- `whoami --json` carries an `error` field when the account cannot be read, instead of reporting a clean login.
+
+</Update>
+
+<Update label="0.1.3" description="December 1, 2026">
+
+- `kitcrate create` publishes straight from a `collection.json`. A member whose source is another repository is a reference, so a manifest of references publishes with just `collection.json` and `.gitignore`, no local copies.
+- Typing in the skill picker filters it, and a ticked skill stays ticked while the filter hides it.
+- `add` and `install` read only the scope they install into (about 4.3 s → about 0.8 s on a machine with many skills).
+- `validate` checks an `owner/repo` member against that skill's own repository.
+
+</Update>
+
+<Update label="0.1.2" description="November 27, 2026">
+
+- `kitcrate add` asks where the skills go and records the answer per collection: this project, or `~/.agents/skills` with `--global`.
+- The skill picker starts with every box empty and ticks green when selected.
+- Secret findings never block a publish. Credential files are still kept out of the commit.
+- A publish into a repository that already has an `origin` works, and a failed publish can be retried: an index that already matches `HEAD` skips the commit, and a release tag kitcrate made moves to the new commit.
+- Every command answers `--help` (or `-h`) with its own usage, and never treats the flag as an argument.
+- `list` shows each skill with the collection that brought it and the source it came from.
+- A command whose tools are missing stops before it does any work, naming the tool, why it needs it, and where to get it.
+
+</Update>
+
+<Update label="0.1.1" description="November 27, 2026">
+
+- Fixed the installed CLI doing nothing. npm links a bin as a symlink, and the entry-point guard compared `import.meta.url` against `argv[1]` literally, so the match never held and `main()` never ran. Both sides are now resolved with `realpathSync`.
+- The package ships `dist/` only, with repository, homepage, bug, and keyword metadata, and `prepublishOnly` runs typecheck, lint, tests, and build so a broken tree cannot be published.
+
+</Update>
+
+<Update label="0.1.0" description="November 27, 2026">
+
+- First release: the collection manifest and lockfile, and `add`, `install`, `update`, `remove`, `list`, `validate`, and `create`. Member skills are installed through the `skills` package, at the source each one's own manifest entry names.
+- The published binary did nothing when installed. Use 0.1.1 or later.
+
+</Update>

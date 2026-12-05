@@ -38,6 +38,12 @@
         "pages": [
           "reference"
         ]
+      },
+      {
+        "group": "Releases",
+        "pages": [
+          "changelog"
+        ]
       }
     ]
   },
