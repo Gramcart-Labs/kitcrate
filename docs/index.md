@@ -13,14 +13,14 @@ Git is the backend. There is no server and no registry — a collection is a rep
 
 | Guide | What it covers |
 |---|---|
-| [Getting started](getting-started.md) | Install kitcrate, install your first collection, publish your own |
-| [Concepts](concepts.md) | Skills, collections, the manifest, the lockfile, install scope |
-| [Commands](commands.md) | Every command, its arguments, options, and what it changes |
-| [Writing a collection](writing-a-collection.md) | What goes in `collection.json`, how members resolve, how to publish |
-| [Publishing changes](publishing-changes.md) | `kitcrate publish`: adding skills to a collection that already exists, and where the change lands |
-| [Security](security.md) | Credential files, the secret scan, and what kitcrate refuses to push |
-| [Reference](reference.md) | File formats, exit codes, environment variables, and the on-disk layout |
-| [Troubleshooting](troubleshooting.md) | The failures you are likely to hit, and what each one means |
+| [Getting started](/getting-started) | Install kitcrate, install your first collection, publish your own |
+| [Concepts](/concepts) | Skills, collections, the manifest, the lockfile, install scope |
+| [Commands](/commands) | Every command, its arguments, options, and what it changes |
+| [Writing a collection](/writing-a-collection) | What goes in `collection.json`, how members resolve, how to publish |
+| [Publishing changes](/publishing-changes) | `kitcrate publish`: adding skills to a collection that already exists, and where the change lands |
+| [Security](/security) | Credential files, the secret scan, and what kitcrate refuses to push |
+| [Reference](/reference) | File formats, exit codes, environment variables, and the on-disk layout |
+| [Troubleshooting](/troubleshooting) | The failures you are likely to hit, and what each one means |
 
 ## Getting the CLI
 
@@ -47,4 +47,4 @@ npx kitcrate create                          # publish a brand-new collection
 npx kitcrate publish                         # push a change to a collection that already exists
 ```
 
-The full set is `add`, `install`, `update`, `remove`, `list`, `validate`, `create`, `publish`, plus the three sign-in commands `login`, `logout`, and `whoami` — see [Commands](commands.md). A global install also drops an Agent Skill into `~/.agents/skills/kitcrate` that teaches a coding agent to use the CLI.
+The full set is `add`, `install`, `update`, `remove`, `list`, `validate`, `create`, `publish`, plus the three sign-in commands `login`, `logout`, and `whoami` — see [Commands](/commands). A global install also drops an Agent Skill into `~/.agents/skills/kitcrate` that teaches a coding agent to use the CLI.

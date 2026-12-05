@@ -138,7 +138,7 @@ npx kitcrate remove web-security --yes
 A skill is deleted only when it is in the collection's `skills`, is **not** in its `preexisting`, is
 not claimed by another installed collection, and its `skills-lock.json` entry still matches what
 kitcrate installed. Otherwise it is left in place and reported. Without `--yes`, the command prints
-what it would delete and exits 1. See [Ownership](concepts.md#ownership).
+what it would delete and exits 1. See [Ownership](/concepts#ownership).
 
 ## `kitcrate list`
 
@@ -270,7 +270,7 @@ npx kitcrate create --org acme                   # publish under the acme organi
 - Picks a free remote name: `origin` if it is free, else `github`, else a generated `kitcrate`, `kitcrate-2`, … — the first one not in use. Your remotes are never renamed or removed, and a generated name is reported in the output, so a new repository that is not on `origin` is never a surprise.
 - Tags the new repository with the `kitcrate-collection` topic, so a repository that holds a
   `collection.json` can be told apart from an ordinary skill repository. `gh` refusing the topic is
-  reported and does not fail the publish. See [Publishing changes](publishing-changes.md).
+  reported and does not fail the publish. See [Publishing changes](/publishing-changes).
 - Retryable: an index already matching `HEAD` skips the commit, and a `v0.1.0` tag kitcrate itself
   made moves to the new commit. A tag kitcrate did not make is left alone and the publish stops.
 
@@ -297,7 +297,7 @@ npx kitcrate publish web-security --yes
 - When the collection's own scope has nothing new to offer, the picker falls back to the **globally** installed skills. Only when a person can choose: under `--yes` or `--json` every offered candidate is taken, so the whole global scope is never swept in. A skill the collection already carries is never offered, wherever it was found.
 - Copies local changes to members whose source is `.`; for a member served by another repository it
   reports the difference instead, along with where to commit it. See
-  [Publishing changes](publishing-changes.md).
+  [Publishing changes](/publishing-changes).
 - Bumps the patch version, commits as `chore: collection <name> v<version>`, tags `v<version>`, pushes.
 - `gh api repos/{owner}/{repo} --jq .permissions.push` decides the destination: with push access, the
   collection's own repository; without it, a new private repository under your account — which also

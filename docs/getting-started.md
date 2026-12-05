@@ -118,10 +118,10 @@ npx kitcrate remove web-security
 ```
 
 kitcrate deletes only the skills **it** installed. A skill that was already there when you added the
-collection, or that another collection also claims, stays. See [Concepts](concepts.md#ownership).
+collection, or that another collection also claims, stays. See [Concepts](/concepts#ownership).
 
 ## Next
 
-- Publishing your own collection: [Writing a collection](writing-a-collection.md).
-- Adding skills to a collection later: [Publishing changes](publishing-changes.md).
-- Every option: [Commands](commands.md).
+- Publishing your own collection: [Writing a collection](/writing-a-collection).
+- Adding skills to a collection later: [Publishing changes](/publishing-changes).
+- Every option: [Commands](/commands).

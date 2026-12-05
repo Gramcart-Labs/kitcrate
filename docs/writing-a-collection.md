@@ -15,7 +15,7 @@ folder of skills and ends with something other people can `kitcrate add`.
   already chose the members, so there is no discovery and no picker. Best when you composed
   `collection.json` by hand (or assembled it across several repositories).
 
-Both run the same publish gate; see [Commands](commands.md#kitcrate-create-path) for the detail.
+Both run the same publish gate; see [Commands](/commands#kitcrate-create-path) for the detail.
 
 ## The two ways a member gets its skills
 
@@ -127,7 +127,7 @@ manifest can move between the two formats without translation. Do not add keys t
 
 A collection whose members all live under `.` is self-contained: everything it offers is in its
 repository, and a consumer installs whatever is committed. Growth means editing the repository, and
-uses [`kitcrate publish`](publishing-changes.md).
+uses [`kitcrate publish`](/publishing-changes).
 
 A collection of `owner/repo` members is a curated list whose content arrives from elsewhere. Growth
 means editing `collection.json` to add a line pointing at an existing repository that is not this one.

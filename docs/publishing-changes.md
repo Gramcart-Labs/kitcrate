@@ -107,7 +107,7 @@ The same gate `create` runs, run before this commit:
 - **Findings never block the publish.** The scan is a warning, not a gate. Only credential *files* are
   kept out of the commit.
 
-See [Security](security.md) for why the two are treated differently.
+See [Security](/security) for why the two are treated differently.
 
 ## When it fails
 
