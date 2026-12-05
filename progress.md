@@ -541,3 +541,14 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   `--background-dark: 0 0 0`, and the embedded config shows the new `colors` and
   `background`. The first fetch after the deploy still returned the old
   `#58a6ff`, which is the same stale-edge trap the docs update hit.
+
+- Changelog page on the docs site: `changelog.mdx`, in a new `Releases` nav group,
+  published as `11abd41`. One `<Update>` entry per npm version from 0.1.6
+  (unreleased, on `main`) back to 0.1.0, each dated from the registry rather than
+  from memory, and honest about the two releases that shipped broken: 0.1.0's
+  installed binary did nothing, and 0.1.1's entry-point fix is described as the
+  fix. Verified on the remote: a cache-busted `/changelog.md` carries all eight
+  version markers and the bullets, the served homepage links `href="/changelog"`,
+  and `llms.txt` lists the page. GitHub renders the page as it renders the other
+  guides — the `<Update>` tags are stripped and the content stays — checked with
+  `gh api /markdown` rather than assumed.
