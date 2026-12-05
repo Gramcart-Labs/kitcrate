@@ -392,6 +392,12 @@ Two facts about these pages cost real time to learn, and both bite on GitHub's r
 - **MDX parses like JSX.** A bare autolink such as `<https://example.com>` or a `<placeholder>`
   outside backticks is read as a tag. Write `[example.com](https://example.com)` and keep
   placeholders inside a single pair of backticks.
+- **A link between pages is a site path, not a file.** Write `[Commands](/commands)`, never
+  `commands.md`: the served page hands the href through untouched, so `commands.md` from
+  `/getting-started` resolves to `/commands.md`, which is the raw Markdown endpoint rather than the
+  page. Nineteen links were written the file way and every one of them was broken. The cost is that
+  these links point at `github.com/<page>` when the file is read in the repository, so the entry
+  point for a GitHub reader is the README's table, not a page's "Next" section.
 
 ## Conventions
 

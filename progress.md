@@ -552,3 +552,15 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   and `llms.txt` lists the page. GitHub renders the page as it renders the other
   guides — the `<Update>` tags are stripped and the content stays — checked with
   `gh api /markdown` rather than assumed.
+
+- Docs cross-links fixed: every internal link pointed at a `.md` file
+  (`[Commands](commands.md)`), and the served href was passed through
+  untouched, so from `/getting-started` it resolved to `/commands.md` — the raw
+  Markdown endpoint, not the page. Nineteen links across five pages are now
+  site paths (`[Commands](/commands)`, `#anchor` kept). Verified cache-busted:
+  `getting-started`'s Next section serves `/writing-a-collection`,
+  `/publishing-changes`, and `/commands`, no page but getting-started has a
+  page-to-page `.md` href left, and the `#kitcrate-create-path` anchor that
+  `writing-a-collection` targets exists on `/commands` (`id="kitcrate-create-path"`).
+  The first fetch after the deploy still served the old hrefs, because the edge
+  cache is the one thing here that is not a rebuild.
