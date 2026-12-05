@@ -366,3 +366,26 @@ Two facts worth keeping:
 - `mint validate` discovers its config from the **current directory**. Run from the repo root it
   passes vacuously with zero diagnostics, which looks identical to success. Always run it in `docs/`
   (the `docs:validate` script does).
+
+### State of the Mintlify connection (checked, not guessed)
+
+Parked on purpose. The repo-side work is finished; only the account-side steps remain.
+
+- The MCP credential is **dead**: access token expired, and the stored refresh token is refused with
+  `HTTP 403` from Mintlify's own token endpoint. Nothing on this machine can renew it. `~/.pi/agent/mcp-auth.json`
+  has not been written since the last good refresh, and `secret-tool` holds no entry for it, which is
+  what "Failed to read OAuth credentials from the OS secure credential store" actually means.
+- It is recovered only by `/mcp login mintlify` (browser approval by the account holder).
+- Worth remembering: a single `HTTP 200` from the endpoint proves nothing on its own. One was observed
+  four minutes before expiry and read as "fixed". Always check `tokensExpireAt` against now before
+  claiming a connection works.
+- Consequences while disconnected: the site cannot be created/connected from here, deployment settings
+  cannot be read, and Mintlify's server-side link-rot check (the only thing that catches dead
+  *external* links) cannot be enabled. Everything else works: `pnpm docs:check`, `pnpm docs:validate`,
+  and `.github/workflows/docs.yml`.
+
+### To resume
+
+1. `npx mintlify signup` or `login`, then point the Mintlify project at `Gramcart-Labs/kitcrate` with
+   the docs directory set to `docs`. After that, a push to `main` deploys.
+2. `/mcp login mintlify` if the dashboard-side tooling is wanted.
