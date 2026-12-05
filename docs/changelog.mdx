@@ -1,20 +1,10 @@
 ---
 title: "Changelog"
 sidebarTitle: "Changelog"
-description: "Every published version of kitcrate and what it carries, newest first, including what is on main and not on npm yet."
+description: "Every published version of kitcrate, newest first, and what each one carries."
 ---
 
-The versions below are what `npm install -g kitcrate` resolves to. A section marked unreleased is on `main` and not published yet; installing it means building from the repository.
-
-<Update label="0.1.6" description="Unreleased">
-
-- `kitcrate --version` (or `-v`) prints the version, read from the `package.json` beside the build rather than hardcoded.
-- The package carries an Agent Skill that teaches a coding agent to use the CLI. A global install puts it in `~/.agents/skills/kitcrate`, and a later install updates it in place instead of adding a second copy; `KITCRATE_NO_SELF_SKILL=1` opts out.
-- `kitcrate list` groups by collection: the collection and its source, the skills it brought, then the agents they reach, instead of one entry per skill.
-- `kitcrate publish` names the collection in its progress line, matches an exact name and suggests near ones when nothing matches, and offers globally installed skills when the collection's own scope has nothing new. Under `--yes` or `--json` no candidates from the global scope are taken silently.
-- The global skill listing is cached behind a fingerprint of the lockfiles and of every agent's skills directory, so the slow path is the first run rather than every run. `KITCRATE_NO_CACHE=1` bypasses the cache; `KITCRATE_CACHE_TTL_MS` sets its lifetime.
-
-</Update>
+The versions below are what `npm install -g kitcrate` resolves to.
 
 <Update label="0.1.5" description="December 4, 2026">
 
