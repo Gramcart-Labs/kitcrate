@@ -410,6 +410,8 @@ No hosted registry, search, or accounts. No forking of `skills`. No second skill
 
 **Before writing code:** read `AGENTS.md`, then `feature_list.json` and `progress.md`, then `session-handoff.md` if present. Run `./init.sh` (or `pnpm install && pnpm typecheck && pnpm lint && pnpm test`) before editing.
 
+**To recover past context:** `session-map.md` indexes every past session by subject and timestamp, and `scripts/session-context.mjs` pulls the matching turns out of the transcripts (`list`, `prompts`, `grep`, `at`, `tail`). Search it before re-deriving a decision; add a row for the session you finish.
+
 - Work on **one feature at a time**, in `feature_list.json` dependency order. Mark status `in-progress` only when actively implementing.
 
 ### Definition of Done
