@@ -1,14 +1,17 @@
 /**
- * Check the relative links and anchors in the docs.
+ * Check the docs: the site config, the relative links, and the anchors.
  *
  * Mintlify validates the site - parse errors, docs.json, the strict build - but
- * it does not check a relative markdown link from one page to another, and a
- * broken one only shows up when a reader clicks it. This is the missing half, so
- * a pull request that moves or renames a page fails here instead of shipping a
- * dead link.
+ * it checks none of the following, and each one has shipped broken already:
+ *
+ *  - A relative markdown link from one page to another. A page that moves takes
+ *    its inbound links with it, and the reader finds out.
+ *  - The site config's own keys. `mint validate` accepted a docs.json whose
+ *    first key had been mangled to `""` by a shell interpolation, because
+ *    `$schema` is optional to it. An empty key name is never intentional.
  *
  * Usage: node scripts/check-doc-links.mjs [docs directory]
- * Exits 1 when a link or anchor does not resolve.
+ * Exits 1 when the config is unusable, or a link or anchor does not resolve.
  */
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -67,11 +70,53 @@ function linksOf(text) {
   return links;
 }
 
+/**
+ * The site config has to be usable: a named site, a theme, and pages to serve.
+ * This is deliberately shallow - Mintlify owns the real schema - but it fails
+ * the shapes that have actually occurred, which a schema-optional validator
+ * waves through.
+ */
+async function checkConfig() {
+  const path = join(docsRoot, 'docs.json');
+  let config;
+  try {
+    config = JSON.parse(await readFile(path, 'utf8'));
+  } catch (error) {
+    problems.push(`docs/docs.json: ${error instanceof Error ? error.message : 'unreadable'}`);
+    return;
+  }
+
+  const empty = Object.keys(config).filter((key) => key.trim() === '');
+  if (empty.length > 0) {
+    problems.push('docs/docs.json: an empty key name is a key lost to the shell');
+  }
+
+  for (const key of ['$schema', 'name', 'theme']) {
+    if (typeof config[key] !== 'string' || config[key].trim() === '') {
+      problems.push(`docs/docs.json: ${key} is missing or empty`);
+    }
+  }
+
+  const groups = config.navigation?.groups;
+  if (!Array.isArray(groups) || groups.length === 0) {
+    problems.push('docs/docs.json: navigation.groups is empty');
+    return;
+  }
+  for (const group of groups) {
+    const pages = group?.pages;
+    if (!Array.isArray(pages) || pages.length === 0) {
+      problems.push(`docs/docs.json: group ${JSON.stringify(group?.group ?? '?')} lists no pages`);
+    }
+  }
+}
+
+const problems = [];
+await checkConfig();
+
 const files = await markdownFiles(docsRoot);
 const contents = new Map();
 for (const file of files) contents.set(file, await readFile(file, 'utf8'));
 
-const problems = [];
 for (const [file, text] of contents) {
   for (const link of linksOf(text)) {
     // Only a relative link into the docs is ours to check. An absolute URL, a
@@ -99,8 +144,10 @@ for (const [file, text] of contents) {
 
 if (problems.length > 0) {
   for (const problem of problems) console.error(`  x ${problem}`);
-  console.error(`\n${problems.length} broken doc link(s).`);
+  console.error(`\n${problems.length} docs problem(s).`);
   process.exit(1);
 }
 
-console.log(`Checked ${files.length} doc pages: every relative link and anchor resolves.`);
+console.log(
+  `Checked docs.json and ${files.length} doc pages: config usable, every relative link and anchor resolves.`,
+);

@@ -515,3 +515,16 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
   `pnpm docs:check`, `pnpm docs:validate` and `pnpm docs:dev` wrap the same things locally, and
   `init.sh` runs `docs:check`. Broken *external* links stay with Mintlify's server-side link-rot
   check, not the CLI. Commits `8dccb83`, `cb4e4a7`.
+
+- harness: three checks that passed while the artifact was wrong. All three happened in one session,
+  which is what made the pattern worth encoding rather than remembering.
+  1. `docs.json` lost its first key to shell interpolation (`"$schema"` became `""`) and **every gate
+     passed it**, because Mintlify treats `$schema` as optional. `pnpm docs:check` now asserts the
+     config's shape — an empty key name, `$schema`/`name`/`theme` present and non-empty, navigation
+     with pages — and the exact corruption was reproduced to watch it exit 1.
+  2. "Committed" was reported as done while three commits sat unpushed, so the file was missing from
+     the repository the service reads. Definition of Done now says remote-read artifacts need the
+     remote as evidence, not `git log`.
+  3. One `HTTP 200` was read as "the connection works" four minutes before the token expired.
+     Definition of Done now requires comparing a credential's expiry to now.
+  Commits `d192389`, plus this one. `init.sh` green at 340 tests; `mint validate` passes.

@@ -385,6 +385,10 @@ commit, reviewed like code.
   rule set, and a gate that silently tightens breaks `main`.
 - Mintlify checks broken *external* links server-side through its link-rot source check, not in the
   CLI. A dead outbound URL is reported on the deployment, not by `pnpm docs:validate`.
+- `pnpm docs:check` also asserts the config's own shape — `$schema`, `name`, `theme`, and a non-empty
+  group of pages — because `mint validate` accepts a `docs.json` that lost `$schema`. Write that file
+  with an editor or a heredoc whose delimiter is quoted; `"$schema"` through an interpolating shell
+  arrives as `""`.
 
 ## Conventions
 
@@ -425,6 +429,18 @@ No hosted registry, search, or accounts. No forking of `skills`. No second skill
 ### Definition of Done
 
 A feature is done **only when**: implementation is complete, verification passes (`./init.sh` green), evidence is recorded in `feature_list.json` (evidence field) and `progress.md`, and status is set to `done`.
+
+Evidence has to be from the artifact the user will actually meet, not from a proxy:
+
+- **Committed is not published.** When a service reads the repository rather than the working tree —
+  Mintlify, npm, a CI run — `git status -sb` showing `ahead N` means it is not there yet, and the
+  evidence is the remote (`gh api repos/<owner>/<repo>/contents/<path>`), not the local commit.
+- **A credential that answered once is not verified.** Compare its expiry against now before saying
+  a connection works; a token four minutes from expiry answers perfectly and proves nothing.  
+  (An access token that still lists tools from cache is also not a connection.)
+- **A gate that passed is not a gate that would fail.** When adding a check, break the thing it
+  checks on purpose and watch it exit 1. `mint validate` passed a `docs.json` whose first key had
+  been mangled to `""`, which is how that corruption shipped.
 
 ### Verification Commands
 
