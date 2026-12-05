@@ -13,5 +13,3 @@ todo.md
 skills-lock.json
 kitcrate-lock.json
 .npmrc
-# `pnpm docs:dev` (Mintlify) writes a local preview cache.
-.mintlify/

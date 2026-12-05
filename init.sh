@@ -50,16 +50,6 @@ else
   echo "No lint script; skipping"
 fi
 
-# The docs are code. Their relative links are checked here because Mintlify's
-# own validator does not check them; the full Mintlify build runs in CI, where a
-# client download is acceptable.
-echo "=== Docs links ==="
-if node -e "const s=require('./package.json').scripts||{}; process.exit(s['docs:check']?0:1)"; then
-  [ "$PM" = "npm" ] && npm run docs:check || "$PM" run docs:check
-else
-  echo "No docs:check script; skipping"
-fi
-
 echo "=== Tests ==="
 if node -e "const s=require('./package.json').scripts||{}; process.exit(s.test?0:1)"; then
   [ "$PM" = "npm" ] && npm test || "$PM" test

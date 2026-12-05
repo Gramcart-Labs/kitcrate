@@ -355,16 +355,6 @@
       ],
       "status": "done",
       "evidence": "findingMessage is a pure, tested helper (names the collection; plain off a terminal). newGlobalCandidates is pure and tested: excludes members, lists a skill once when several agents hold it, drops one with no folder, sorts. The non-interactive path is covered by a test asserting nothing is added from global under --json. 340 tests pass."
-    },
-    {
-      "id": "feat-035",
-      "name": "docs-as-code: the guides are a Mintlify site, gated in CI",
-      "description": "docs/ became the source of truth for a published docs site instead of a folder only GitHub renders. docs/docs.json lists every page, README.md became index.md, and each page carries its title and description in frontmatter rather than an H1 that Mintlify would render twice. Two pages did not parse as MDX (a bare <https://...> autolink, and a code span that closed before github:<owner>/<name>@<tag>), which is exactly what a gate is for. Mintlify's own validator covers parse errors, docs.json, component misuse, missing nav pages and the strict build, but it does not check a relative link between pages, so scripts/check-doc-links.mjs resolves every relative link and #anchor. A pull request touching docs/ runs both.",
-      "dependencies": [
-        "feat-019"
-      ],
-      "status": "done",
-      "evidence": "`mint validate` (v4.3.137, pinned) passes: validation passed, build passed, 9 pages. `node scripts/check-doc-links.mjs` reports 9 pages clean, and exits 1 on an injected broken link and an unknown anchor (both verified, then reverted). The checker strips fenced blocks and inline code first, so the documented regex ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ is not read as a link. .github/workflows/docs.yml runs both on docs changes; pnpm docs:check / docs:validate / docs:dev wrap them locally and init.sh runs docs:check. Commits 8dccb83, cb4e4a7. init.sh green: typecheck, build, lint, docs check, 340 tests / 30 files."
     }
   ]
 }

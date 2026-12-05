@@ -496,35 +496,13 @@ All roadmap step 1-3 features are implemented. Remaining work per AGENTS.md:
 
 - Released on npm (0.1.5). It carries the publish-by-name work and the performance pass. publish takes a collection name and suggests near ones when nothing matches; the whole run got faster: commands load on demand instead of all eleven at startup, whoami and the login gate answer with one gh call instead of two, the tool preflight resolves binaries on PATH instead of spawning them, the build bundles with esbuild code splitting (--help 270ms to ~65ms, list 300ms to ~160ms), and publish answers from the lockfile rather than scanning every globally installed skill, which took 196s on this machine and now takes 255ms for a named collection. Verified on the packed and installed artifact: all eleven --help paths, list, the publish fast path, and the bin-symlink entry guard. The .npmrc holding the token is gitignored and removed after the publish.
 
-- docs-as-code (feat-035). `docs/` went from "Markdown GitHub happens to render" to a real docs
-  site: `docs/docs.json` names every page, `README.md` became `index.md`, and each page moved its
-  title and description into frontmatter so Mintlify does not render the H1 twice. Two pages turned
-  out not to parse as MDX at all, which is the whole argument for the gate: a bare
-  `<https://github.com/login/device>` autolink reads as a JSX tag, and a code span that closed after
-  `add` left `github:<owner>/<name>@<tag>` outside it for MDX to chew on. Both fixed.
-
-  `mint validate` covers parse errors, `docs.json`, component misuse, missing nav pages and the
-  strict build, but it does **not** check a relative link from one page to another, so renaming a
-  page would ship a dead link. `scripts/check-doc-links.mjs` is that half: every relative link and
-  `#anchor`, with fenced blocks and inline code stripped first so a documented regex such as
-  `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` is not mistaken for a link. Verified by injecting a broken link
-  and an unknown anchor (exit 1), then reverting.
-
-  `.github/workflows/docs.yml` runs both on any pull request touching `docs/`, with the CLI pinned
-  to 4.3.137 — a new release changes the rule set, and a gate that silently tightens breaks `main`.
-  `pnpm docs:check`, `pnpm docs:validate` and `pnpm docs:dev` wrap the same things locally, and
-  `init.sh` runs `docs:check`. Broken *external* links stay with Mintlify's server-side link-rot
-  check, not the CLI. Commits `8dccb83`, `cb4e4a7`.
-
 - harness: three checks that passed while the artifact was wrong. All three happened in one session,
   which is what made the pattern worth encoding rather than remembering.
-  1. `docs.json` lost its first key to shell interpolation (`"$schema"` became `""`) and **every gate
-     passed it**, because Mintlify treats `$schema` as optional. `pnpm docs:check` now asserts the
-     config's shape — an empty key name, `$schema`/`name`/`theme` present and non-empty, navigation
-     with pages — and the exact corruption was reproduced to watch it exit 1.
+  1. A config file lost its first key to shell interpolation and every validator passed it, so the
+     corruption shipped. Write a generated file and read it back before trusting it.
   2. "Committed" was reported as done while three commits sat unpushed, so the file was missing from
      the repository the service reads. Definition of Done now says remote-read artifacts need the
      remote as evidence, not `git log`.
   3. One `HTTP 200` was read as "the connection works" four minutes before the token expired.
      Definition of Done now requires comparing a credential's expiry to now.
-  Commits `d192389`, plus this one. `init.sh` green at 340 tests; `mint validate` passes.
+  `init.sh` green at 340 tests.

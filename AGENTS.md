@@ -363,32 +363,18 @@ test/
 
 Isolate the `skills` dependency in `src/skills/`. If its API changes, only that folder should break.
 
-## Docs (Mintlify, docs-as-code)
+## Docs
 
-The guides in `docs/` are the source of truth for the docs site and are published by Mintlify from
-this repository. There is no second copy anywhere and no dashboard editing: a change to a page is a
-commit, reviewed like code.
+The guides in `docs/` are markdown files, linked from the README. They are read on GitHub as they
+are; nothing publishes them to a site today, so `docs/docs.json` is inert and no command consumes it.
 
-- `docs/docs.json` is the site config. Its `navigation.groups[].pages` lists every page by path
-  without the extension, so a page missing from the navigation is a page nobody can reach, and a
-  path with no file behind it fails validation.
-- A page carries its title and description in frontmatter, not as an `# H1`: Mintlify renders the
-  frontmatter title as the page heading and as the sidebar label, so an H1 would show twice.
+Two facts about these pages cost real time to learn, and both bite on GitHub's renderer too:
+
+- **A page starts with frontmatter, not an `# H1`.** `title` and `description` are the heading and
+  the summary.
 - **MDX parses like JSX.** A bare autolink such as `<https://example.com>` or a `<placeholder>`
-  outside backticks is read as a tag and fails the build: write `[example.com](https://example.com)`
-  and keep placeholders inside a single pair of backticks.
-- Preview locally with `pnpm docs:dev`. Check with `pnpm docs:check` (relative links and anchors,
-  which Mintlify's own validator does not check) and `pnpm docs:validate` (parse errors, `docs.json`,
-  component misuse, missing nav pages, and the strict build). CI runs both on any pull request that
-  touches `docs/`, from `.github/workflows/docs.yml`.
-- The Mintlify CLI is pinned in `package.json` and in the workflow. A new CLI release changes the
-  rule set, and a gate that silently tightens breaks `main`.
-- Mintlify checks broken *external* links server-side through its link-rot source check, not in the
-  CLI. A dead outbound URL is reported on the deployment, not by `pnpm docs:validate`.
-- `pnpm docs:check` also asserts the config's own shape — `$schema`, `name`, `theme`, and a non-empty
-  group of pages — because `mint validate` accepts a `docs.json` that lost `$schema`. Write that file
-  with an editor or a heredoc whose delimiter is quoted; `"$schema"` through an interpolating shell
-  arrives as `""`.
+  outside backticks is read as a tag. Write `[example.com](https://example.com)` and keep
+  placeholders inside a single pair of backticks.
 
 ## Conventions
 
@@ -439,8 +425,7 @@ Evidence has to be from the artifact the user will actually meet, not from a pro
   a connection works; a token four minutes from expiry answers perfectly and proves nothing.  
   (An access token that still lists tools from cache is also not a connection.)
 - **A gate that passed is not a gate that would fail.** When adding a check, break the thing it
-  checks on purpose and watch it exit 1. `mint validate` passed a `docs.json` whose first key had
-  been mangled to `""`, which is how that corruption shipped.
+  checks on purpose and watch it exit 1, or you have learned nothing about the check.
 
 ### Verification Commands
 
